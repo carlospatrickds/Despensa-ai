@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="application-version" content="0.8.9">
+<meta name="application-version" content="0.9.0-preview">
 <meta name="theme-color" content="#3730A3"><meta name="description" content="Controle inteligente de compras, estoque e consumo doméstico">
 <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css">
 <title>Despensa — Compras & Estoque</title>
@@ -22,6 +22,7 @@
     <button class="nav-item" data-page="estoque" aria-label="Posição atual: estoque" data-tooltip="Posição atual — estoque">▣ <span>Estoque</span></button>
     <button class="nav-item" data-page="consumo" aria-label="Saídas e ajustes" data-tooltip="Saídas e ajustes">⇣ <span>Consumo</span></button>
     <button class="nav-item" data-page="produtos" aria-label="Catálogo padronizado de produtos" data-tooltip="Catálogo padronizado — produtos">◫ <span>Produtos</span></button>
+    <button class="nav-item" data-page="silvinho" aria-label="Silvinho AI" data-tooltip="Silvinho AI">✦ <span>Silvinho AI</span></button>
     <button class="nav-item" data-page="relatorios" aria-label="Análise de despesas e relatórios" data-tooltip="Análise de despesas — relatórios">▥ <span>Relatórios</span></button>
   </nav>
   <div class="side-note"><span class="dot"></span> Seus dados ficam neste dispositivo até conectar a nuvem.</div>
@@ -132,6 +133,12 @@
  <article class="panel"><div class="toolbar"><label>Período<select id="reportPeriod"><option value="month">Mês atual</option><option value="quarter">Trimestre atual</option><option value="year">Ano atual</option><option value="all">Todo o histórico</option></select></label></div><div class="metrics compact"><article class="metric"><span>Total de compras</span><strong id="rPurchases">R$ 0,00</strong></article><article class="metric"><span>Itens consumidos</span><strong id="rConsumed">0</strong></article><article class="metric"><span>Mercados</span><strong id="rMarkets">0</strong></article></div><div class="dashboard-grid"><div><h2>Compras por segmento</h2><div id="reportCategories" class="bars"></div></div><div><h2>Compras por mercado</h2><div id="reportMarkets" class="simple-list"></div></div></div></article>
 </section>
 
+<section class="page" id="page-silvinho">
+ <div class="page-head silvinho-head"><div class="silvinho-title"><img src="assets/silvinho.webp" alt="Silvinho"/><div><p class="eyebrow">ASSISTENTE DE HISTÓRICO DOMÉSTICO</p><h1>Silvinho AI</h1><p class="muted">Consultas sobre compras, despesas, produtos e períodos.</p></div></div><span class="pill">Somente leitura</span></div>
+ <article class="panel silvinho-chat-panel"><div id="silvinhoMessages" class="silvinho-messages" aria-live="polite"><div class="silvinho-welcome"><img src="assets/silvinho.webp" alt=""/><div><strong>Olá! Eu sou o Silvinho.</strong><p>Posso consultar seus registros de compras e despesas. Comece perguntando sobre um mês, produto ou estabelecimento.</p></div></div></div>
+ <div class="silvinho-prompts"><button type="button" data-silvinho-prompt="Quanto gastamos neste mês?">Gastos deste mês</button><button type="button" data-silvinho-prompt="Compare as despesas dos últimos dois meses.">Comparar meses</button><button type="button" data-silvinho-prompt="Quais produtos mais compramos neste ano?">Produtos mais comprados</button></div>
+ <form id="silvinhoForm" class="silvinho-input-row"><textarea id="silvinhoQuestion" rows="2" maxlength="1200" placeholder="Pergunte sobre suas compras e despesas..." required></textarea><button class="primary" id="silvinhoSend" type="submit">Enviar</button></form><p class="silvinho-disclaimer">As respostas usam os registros disponíveis na residência. O Silvinho não altera compras nem estoque.</p></article>
+</section>
 <section class="page" id="page-settings">
  <div class="page-head"><div><p class="eyebrow">CONFIGURAÇÃO</p><h1>Conexões</h1><p class="muted">Configure o Supabase e a função segura de análise por IA.</p></div></div>
  <article class="panel"><h2>Supabase</h2><p class="muted">Informe a URL do projeto e a chave pública (anon/publishable). Nunca coloque aqui a chave service_role.</p><form id="settingsForm" class="form-grid"><label>URL do projeto<input id="sbUrl" type="url" placeholder="https://seuprojeto.supabase.co"></label><label>Chave pública<input id="sbKey" type="password" placeholder="Chave anon / publishable"></label><label>Endpoint da IA<input id="aiEndpoint" type="url" placeholder="Automático: /functions/v1/hyper-processor"></label><div class="form-actions"><button class="primary">Salvar configurações</button><button class="secondary" type="button" id="testCloud">Testar conexão</button></div></form><div id="settingsFeedback" class="feedback"></div></article>
@@ -152,7 +159,7 @@
  <article class="panel"><h2>Segurança e privacidade</h2><ul class="security-list"><li>Chaves secretas de IA devem ficar em função de servidor, nunca no navegador.</li><li>Use políticas RLS no Supabase para separar os dados de cada residência.</li><li>O documento original deve ser preservado para conferência.</li><li>A IA deve sugerir itens; o usuário confirma antes de lançar no estoque.</li></ul></article>
  <article class="panel"><h2>Dados deste dispositivo</h2><p class="muted">A versão inicial mantém uma cópia local para testes. Exporte seus dados antes de limpar o navegador.</p><button class="danger-outline" id="clearData">Apagar dados locais</button></article>
 </section>
-<footer>DESPENSA · Controle doméstico inteligente <span>Aplicativo v0.8.9 · Endpoint hyper-processor v0.7.6</span></footer>
+<footer>DESPENSA · Controle doméstico inteligente <span>Aplicativo v0.9.0 · Silvinho AI (prévia)</span></footer>
 </main></div>
 <div id="toast" class="toast" role="status"></div>
 <script defer src="app.js"></script>
