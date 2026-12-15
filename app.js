@@ -1,4 +1,4 @@
-// Despensa-ai v0.8.7 — pacote com arquivos na raiz para carregamento correto
+// Despensa-ai v0.8.9 — conclusão visual da revisão item a item
 // Script clássico com defer: permite abrir por Live Server e também evita
 // o bloqueio de módulos ES quando o usuário abre index.html diretamente.
 window.addEventListener('error', (event) => {
@@ -32,8 +32,12 @@ function productBalance(pid){return db.movements.filter(m=>m.product_id===pid).r
 function product(pid){return db.products.find(p=>p.id===pid)}
 function activeProducts(){return db.products.filter(p=>!p.archived)}
 function addMovement(pid,delta,type,date,note,price=0,market=''){db.movements.unshift({id:id(),product_id:pid,delta,type,date:date||today(),note:note||'',price,market})}
-function page(name){$$('.page').forEach(x=>x.classList.toggle('active',x.id==='page-'+name));$$('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.page===name));if(name==='settings')$('#settingsBtn').blur();render()}
+function closeMobileMenu(){const sidebar=$('#sidebar'),toggle=$('#mobileMenuToggle');sidebar?.classList.remove('mobile-open');toggle?.setAttribute('aria-expanded','false');toggle?.setAttribute('aria-label','Abrir menu de navegação');}
+function page(name){$$('.page').forEach(x=>x.classList.toggle('active',x.id==='page-'+name));$$('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.page===name));closeMobileMenu();if(name==='settings')$('#settingsBtn').blur();render()}
 $$('.nav-item').forEach(b=>b.onclick=()=>page(b.dataset.page));
+$('#mobileMenuToggle')?.addEventListener('click',()=>{const sidebar=$('#sidebar'),toggle=$('#mobileMenuToggle'),open=!sidebar.classList.contains('mobile-open');sidebar.classList.toggle('mobile-open',open);toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Fechar menu de navegação':'Abrir menu de navegação');});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMobileMenu();});
+document.addEventListener('click',e=>{if(window.matchMedia('(max-width: 620px)').matches&&!e.target.closest('#sidebar')&&!e.target.closest('#mobileMenuToggle'))closeMobileMenu();});
 $$('[data-go]').forEach(b=>b.onclick=()=>page(b.dataset.go));
 $('#settingsBtn').onclick=()=>page('settings');
 $('#purchaseDate').value=today();$('#moveDate').value=today();
@@ -261,8 +265,19 @@ function aiSum(){return aiReviewState.filter(x=>!x.canceled).reduce((a,x)=>a+Num
 function updateAiTotalCheck(){const sum=aiSum(),total=parseAiNumber($('#aiTotal').value,0),diff=Math.round((sum-total)*100)/100;const el=$('#aiTotalCheck');el.className='ai-total-check '+(Math.abs(diff)<0.01?'ok':'warning');el.textContent=Math.abs(diff)<0.01?`Soma dos itens: ${aiMoney(sum)} — confere com o total da nota.`:`Soma dos itens: ${aiMoney(sum)}. Diferença em relação à nota: ${aiMoney(Math.abs(diff))} ${diff>0?'acima':'abaixo'}. Confira os valores antes de finalizar.`;$('#applyAi').disabled=!aiSummaryConfirmed||aiReviewState.some(x=>!x.canceled&&!x.confirmed)||!aiReviewState.some(x=>!x.canceled)}
 function renderAiStep(){
  const active=aiReviewState.map((item,i)=>{item.i=i;return item;}).filter(item=>!item.canceled);
- if(!active.length){$('#aiItemCard').innerHTML='<div class="ai-empty-state"><strong>Todos os itens foram cancelados.</strong><p>Nenhum produto será incluído na compra ou no estoque.</p></div>';$('#aiProgress').textContent='Nenhum item ativo';$('#aiProgressBar').style.width='100%';$('#applyAi').disabled=true;updateAiTotalCheck();return}
- let current=active.find(x=>!x.confirmed);if(!current)current=active[active.length-1];aiReviewIndex=current.i;const it=current;if(!it.pid){const learned=matchProduct(it,aiReviewState.filter(x=>x!==it&&x.confirmed&&!x.canceled));if(learned)it.pid=learned.id;}
+ if(!active.length){$('#aiItemCard').innerHTML='<div class="ai-completion-state"><div class="ai-completion-icon">✓</div><h2>Conferência encerrada</h2><p>Todos os itens foram cancelados. Nenhum produto será incluído na compra ou no estoque.</p></div>';$('#aiProgress').textContent='Revisão encerrada';$('#aiProgressBar').style.width='100%';$('#applyAi').disabled=true;$('#applyAi').textContent='Nenhum item para finalizar';updateAiTotalCheck();return}
+ const pending=active.find(x=>!x.confirmed);
+ if(!pending){
+  const confirmed=active.length,canceled=aiReviewState.filter(x=>x.canceled).length;
+  $('#aiProgress').textContent=`Conferência concluída · ${confirmed} confirmados · ${canceled} cancelados`;
+  $('#aiProgressBar').style.width='100%';
+  $('#aiItemCard').innerHTML=`<section class="ai-completion-state" role="status" aria-live="polite"><div class="ai-completion-icon" aria-hidden="true">✓</div><p class="ai-completion-kicker">REVISÃO FINALIZADA</p><h2>Todos os itens foram conferidos</h2><p>Você concluiu a conferência dos <strong>${aiReviewState.length}</strong> itens da nota.</p><div class="ai-completion-stats"><span><strong>${confirmed}</strong>Confirmados</span><span><strong>${canceled}</strong>Cancelados</span></div><p class="ai-completion-hint">Confira a soma dos itens abaixo e avance para preparar a compra.</p><button type="button" class="primary ai-completion-button" id="continueReview">Continuar para finalizar a compra</button></section>`;
+  $('#applyAi').disabled=false;$('#applyAi').textContent='Continuar para finalizar a compra';
+  $('#continueReview').onclick=()=>$('#applyAi').click();
+  updateAiTotalCheck();return;
+ }
+ $('#applyAi').textContent='Finalizar revisão e preparar compra';
+ let current=pending;aiReviewIndex=current.i;const it=current;if(!it.pid){const learned=matchProduct(it,aiReviewState.filter(x=>x!==it&&x.confirmed&&!x.canceled));if(learned)it.pid=learned.id;}
  const opts=activeProducts().map(p=>`<option value="${p.id}" ${it.pid===p.id?'selected':''}>${esc(p.name)}${p.brand?' — '+esc(p.brand):''}</option>`).join('');
  $('#aiProgress').textContent=`Item ${active.findIndex(x=>x.i===it.i)+1} de ${active.length} · ${active.filter(x=>x.confirmed).length} confirmados`;
  $('#aiProgressBar').style.width=`${active.filter(x=>x.confirmed).length/active.length*100}%`;

@@ -111,3 +111,33 @@ button:disabled{cursor:not-allowed;filter:grayscale(.2)}
 @media(max-width:640px){.product-manager-row{align-items:flex-start;flex-direction:column}.product-manager-actions{width:100%}.product-manager-actions button{flex:1}}
 
 .month-toolbar{align-items:end;justify-content:flex-start;gap:20px}.month-toolbar label{display:grid;gap:6px;color:#6e655c;font-size:11px;font-weight:600}.month-toolbar input{border:1px solid var(--line);border-radius:8px;padding:9px 11px;background:#fff;font:12px 'DM Sans'}.purchase-kanban{display:grid;grid-template-columns:repeat(5,minmax(190px,1fr));gap:12px;overflow-x:auto;padding-bottom:8px}.kanban-column{background:#f3f4f6;border:1px solid var(--line);border-radius:12px;padding:12px;min-height:220px}.kanban-column>header{display:flex;justify-content:space-between;gap:8px;align-items:center;padding-bottom:11px;border-bottom:1px solid #dddfe5;font-size:12px}.kanban-column>header span{font-size:10px;color:var(--muted)}.kanban-cards{display:grid;gap:9px;padding-top:10px}.purchase-card{background:#fff;border:1px solid var(--line);border-radius:9px;padding:11px;display:grid;gap:7px;box-shadow:0 2px 7px #17171708}.purchase-card-top{display:grid;gap:3px}.purchase-card-top strong{font-size:11px;color:var(--brown)}.purchase-card-top span,.purchase-card small{font-size:10px;color:var(--muted)}.purchase-card>b{font:600 19px Fraunces;color:var(--indigo)}.kanban-empty{font-size:11px;color:#a39a90;text-align:center;padding:25px 5px}@media(max-width:900px){.purchase-kanban{grid-template-columns:repeat(5,220px)}}
+
+/* v0.8.8 — estado centralizado de conclusão da revisão */
+.ai-completion-state{max-width:680px;margin:1.5rem auto;padding:2.5rem 1.5rem;text-align:center;border:1px solid #cfe8d5;border-radius:20px;background:linear-gradient(180deg,#f5fbf6 0%,#fff 100%);box-shadow:0 12px 32px rgba(23,107,53,.08);animation:aiCardEnter .28s ease both}
+.ai-completion-icon{width:64px;height:64px;margin:0 auto 1rem;display:grid;place-items:center;border-radius:50%;background:#e2f4e7;color:#176b35;font-size:2rem;font-weight:800}
+.ai-completion-kicker{margin:.25rem 0;color:#176b35;font-size:.72rem;font-weight:800;letter-spacing:.14em}
+.ai-completion-state h2{margin:.35rem 0 .65rem;font-size:clamp(1.35rem,3vw,1.8rem);color:#171717}
+.ai-completion-state>p{color:#596579;line-height:1.55}
+.ai-completion-stats{display:flex;justify-content:center;gap:1rem;margin:1.35rem auto;flex-wrap:wrap}
+.ai-completion-stats span{min-width:125px;padding:.8rem 1.2rem;border:1px solid #e1e7e2;border-radius:12px;background:#fff;color:#596579;display:flex;flex-direction:column;gap:.2rem}
+.ai-completion-stats strong{font-size:1.45rem;color:#176b35}
+.ai-completion-hint{margin:1rem 0!important}
+.ai-completion-button{min-height:48px;padding:.8rem 1.4rem}
+@media(max-width:640px){.ai-completion-state{padding:1.7rem 1rem}.ai-completion-stats{gap:.55rem}.ai-completion-stats span{min-width:105px;flex:1}}
+
+
+/* v0.8.9 — navegação móvel recolhível no topo */
+.mobile-menu-toggle{display:none;border:1px solid var(--line);background:#fff;color:var(--indigo);width:42px;height:42px;border-radius:11px;font-size:23px;line-height:1;cursor:pointer;align-items:center;justify-content:center;flex-shrink:0}
+@media(max-width:620px){
+  .topbar{position:sticky;top:0;z-index:30;display:flex;justify-content:space-between;gap:10px}
+  .mobile-menu-toggle{display:inline-flex;order:3}
+  .top-actions{margin-left:auto;order:2}
+  .brand{order:1;min-width:0}
+  .sidebar{position:fixed;top:62px;left:0;right:0;bottom:auto;width:100%;height:auto;max-height:calc(100dvh - 72px);overflow-y:auto;padding:12px 13px 15px;border-top:0;border-right:0;border-bottom:1px solid var(--line);border-radius:0 0 16px 16px;box-shadow:0 14px 28px rgba(23,23,23,.16);z-index:29;display:none;background:#fff}
+  .sidebar.mobile-open{display:block}
+  .sidebar nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .nav-item{min-height:46px;display:flex;justify-content:flex-start;gap:10px;padding:10px 12px;border:1px solid #eeeaf4;border-radius:10px;font-size:16px}
+  .nav-item span{display:inline;font-size:12px;white-space:normal;text-align:left}
+  .side-note{display:block;padding:12px 5px 0;font-size:10px}
+  .main{padding-top:20px;padding-bottom:25px}
+}

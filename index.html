@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="application-version" content="0.8.7">
+<meta name="application-version" content="0.8.9">
 <meta name="theme-color" content="#3730A3"><meta name="description" content="Controle inteligente de compras, estoque e consumo doméstico">
 <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css">
 <title>Despensa — Compras & Estoque</title>
@@ -10,10 +10,11 @@
 <body>
 <header class="topbar">
   <div class="brand"><div class="brand-mark">D</div><div><strong>Despensa</strong><small>CONTROLE INTELIGENTE</small></div></div>
+  <button class="mobile-menu-toggle" id="mobileMenuToggle" type="button" aria-label="Abrir menu de navegação" aria-expanded="false" aria-controls="nav">☰</button>
   <div class="top-actions"><span id="connection" class="status">Modo local</span><div id="userBadge" class="user-badge" hidden aria-live="polite"><span class="user-avatar" aria-hidden="true">●</span><span class="user-details"><strong id="topUserName">Usuário</strong><small id="topUserEmail"></small></span></div><button class="icon-btn" id="settingsBtn" title="Configurações" aria-label="Configurações" data-tooltip="Configurações">⚙</button></div>
 </header>
 <div class="shell">
-<aside class="sidebar">
+<aside class="sidebar" id="sidebar">
   <nav id="nav">
     <button class="nav-item active" data-page="dashboard" aria-label="Resumo doméstico" data-tooltip="Resumo doméstico">▦ <span>Visão geral</span></button>
     <button class="nav-item" data-page="painel-compras" aria-label="Painel mensal de compras" data-tooltip="Painel mensal de compras">▦ <span>Painel de compras</span></button>
@@ -151,7 +152,7 @@
  <article class="panel"><h2>Segurança e privacidade</h2><ul class="security-list"><li>Chaves secretas de IA devem ficar em função de servidor, nunca no navegador.</li><li>Use políticas RLS no Supabase para separar os dados de cada residência.</li><li>O documento original deve ser preservado para conferência.</li><li>A IA deve sugerir itens; o usuário confirma antes de lançar no estoque.</li></ul></article>
  <article class="panel"><h2>Dados deste dispositivo</h2><p class="muted">A versão inicial mantém uma cópia local para testes. Exporte seus dados antes de limpar o navegador.</p><button class="danger-outline" id="clearData">Apagar dados locais</button></article>
 </section>
-<footer>DESPENSA · Controle doméstico inteligente <span>Aplicativo v0.8.6 · Endpoint hyper-processor v0.7.6</span></footer>
+<footer>DESPENSA · Controle doméstico inteligente <span>Aplicativo v0.8.9 · Endpoint hyper-processor v0.7.6</span></footer>
 </main></div>
 <div id="toast" class="toast" role="status"></div>
 <script defer src="app.js"></script>
