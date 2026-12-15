@@ -1,3 +1,5 @@
+Versão do aplicativo: 0.8.4 | Endpoint hyper-processor: 0.7.6
+
 # Despensa — Controle inteligente de compras e estoque (MVP 0.4)
 
 ## O que já está implementado
@@ -77,3 +79,8 @@ Para abrir corretamente, sirva a pasta por HTTP/HTTPS (por exemplo, `python -m h
 ## Versão 0.4.2 — correção de inicialização
 
 O JavaScript principal agora é carregado como script clássico com `defer`, não como módulo ES. Isso evita o bloqueio de módulos locais em navegadores quando `index.html` é aberto diretamente. O carregamento do SDK Supabase continua sendo dinâmico e opcional. O service worker foi desativado nesta versão para impedir que arquivos antigos sejam servidos pelo cache durante a configuração. Para chamadas Supabase, prefira abrir via Live Server/localhost.
+
+
+## Versão 0.8.5
+
+Painel mensal com seleção de competência e Kanban semanal de compras registradas. Consulte `README_v0.8.5_PAINEL_MENSAL_KANBAN.md`.

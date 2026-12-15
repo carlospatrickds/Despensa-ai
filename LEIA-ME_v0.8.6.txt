@@ -1,0 +1,34 @@
+DESPENSA-AI v0.8.7 — PACOTE CORRIGIDO
+
+CORREÇÃO PRINCIPAL
+A versão anterior foi distribuída com os arquivos dentro de uma pasta interna.
+Este pacote coloca index.html, styles.css e app.js diretamente na raiz do ZIP,
+para que os caminhos relativos sejam encontrados quando o conteúdo for extraído.
+
+COMO ABRIR
+1. Extraia TODO o conteúdo do ZIP para uma pasta.
+2. Abra o arquivo index.html que fica diretamente nessa pasta.
+3. Não abra o HTML dentro do visualizador do ZIP.
+4. Para usar sincronização Supabase e recursos de câmera, prefira executar por
+   um servidor local (por exemplo, Live Server) ou hospedagem HTTPS.
+
+ARQUIVOS PRINCIPAIS
+- index.html
+- styles.css
+- app.js
+- manifest.webmanifest
+- sw.js
+- supabase/ (schema e migrações)
+
+A versão mantém o painel mensal e o Kanban semanal da 0.8.5.
+Não há alteração de banco de dados nem de Edge Function nesta revisão.
+Aplicativo: 0.8.7 | Endpoint hyper-processor: 0.7.6
+
+VALIDAÇÃO TÉCNICA EXECUTADA
+- Sintaxe JavaScript (node --check)
+- Integridade do ZIP (unzip -t)
+- Verificação de presença dos arquivos CSS e JS na raiz do pacote
+
+Não foi realizado teste funcional em navegador nem teste conectado ao Supabase.
+
+DISTRIBUICAO: todos os arquivos foram colocados diretamente na raiz do ZIP.
