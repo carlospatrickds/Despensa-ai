@@ -1,0 +1,27 @@
+[
+  {
+    "id": "fonte_proteina",
+    "nome": "Fonte de proteína",
+    "observacao": "Atribuir somente quando houver informação confiável sobre o produto."
+  },
+  {
+    "id": "fonte_fibras",
+    "nome": "Fonte de fibras",
+    "observacao": "Não inferir apenas pelo nome genérico."
+  },
+  {
+    "id": "fonte_carboidratos",
+    "nome": "Fonte de carboidratos",
+    "observacao": "Característica nutricional, não categoria de compra."
+  },
+  {
+    "id": "fonte_calcio",
+    "nome": "Fonte de cálcio",
+    "observacao": "Preferir informação do rótulo ou cadastro confiável."
+  },
+  {
+    "id": "composicao_mista",
+    "nome": "Composição mista",
+    "observacao": "Usar em refeições prontas e produtos com vários grupos de ingredientes."
+  }
+]

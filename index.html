@@ -117,7 +117,8 @@
  <article class="panel"><h2>Cadastrar produto</h2><form id="productForm" class="form-grid">
   <label>Nome do produto<input id="pName" required placeholder="Ex.: Leite integral"></label>
   <label>Marca<input id="pBrand" placeholder="Marca (opcional)"></label>
-  <label>Segmento<select id="pCategory"><option>Mercearia</option><option>Laticínios</option><option>Carnes e aves</option><option>Hortifruti</option><option>Bebidas</option><option>Limpeza</option><option>Higiene pessoal</option><option>Padaria</option><option>Congelados</option><option>Outros</option></select></label>
+  <label>Categoria<select id="pCategory" required></select></label>
+  <label>Subcategoria<select id="pSubcategory"><option value="">Selecione uma categoria primeiro</option></select></label>
   <label>Unidade-base<select id="pUnit"><option value="kg">kg</option><option value="L">L</option><option value="un">unidade</option><option value="g">g</option><option value="ml">ml</option></select></label>
   <label>Conteúdo por embalagem<input id="pPack" type="number" min=".001" step=".001" value="1" required></label>
   <label>Unidade do conteúdo<select id="pPackUnit"><option value="kg">kg</option><option value="g">g</option><option value="L">L</option><option value="ml">ml</option><option value="un">unidade</option></select></label>
@@ -159,8 +160,9 @@
  <article class="panel"><h2>Segurança e privacidade</h2><ul class="security-list"><li>Chaves secretas de IA devem ficar em função de servidor, nunca no navegador.</li><li>Use políticas RLS no Supabase para separar os dados de cada residência.</li><li>O documento original deve ser preservado para conferência.</li><li>A IA deve sugerir itens; o usuário confirma antes de lançar no estoque.</li></ul></article>
  <article class="panel"><h2>Dados deste dispositivo</h2><p class="muted">A versão inicial mantém uma cópia local para testes. Exporte seus dados antes de limpar o navegador.</p><button class="danger-outline" id="clearData">Apagar dados locais</button></article>
 </section>
-<footer>DESPENSA · Controle doméstico inteligente <span>Aplicativo v0.9.0 · Silvinho AI (prévia)</span></footer>
+<footer>DESPENSA · Controle doméstico inteligente <span>Aplicativo v0.9.3 · Dicionário Inteligente 1.1</span></footer>
 </main></div>
 <div id="toast" class="toast" role="status"></div>
+<script defer src="dicionario-produtos.js"></script>
 <script defer src="app.js"></script>
 </body></html>

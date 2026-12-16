@@ -1,0 +1,29 @@
+DESPENSA-AI — PACOTE COMPLETO v0.9.2
+Correção da apresentação das respostas do Silvinho AI
+
+O QUE FOI CORRIGIDO NO FRONTEND
+- Conversão de Markdown para apresentação visual: títulos, subtítulos, negrito, itálico, listas, separadores e tabelas.
+- Tabelas responsivas com rolagem horizontal em telas pequenas.
+- Texto recebido da IA é escapado antes da criação do HTML. A renderização não permite que HTML ou scripts enviados na resposta sejam executados.
+- Mensagens do usuário continuam sendo exibidas como texto simples.
+
+O QUE FOI PRESERVADO
+- Frontend baseado no pacote v0.9.0 enviado para esta correção.
+- Edge Function silvinho-assistant v0.9.2 incluída sem alterações, retirada do pacote de função v0.9.2 enviado pelo usuário.
+- Nenhuma alteração no banco de dados ou nas migrações.
+- Nenhuma alteração em hyper-processor ou swift-action.
+- A função permanece somente leitura.
+
+INSTALAÇÃO LOCAL
+1. Faça uma cópia de segurança da pasta atual do Despensa-ai.
+2. Extraia este ZIP em uma pasta separada.
+3. Abra o aplicativo pelo mesmo método que já utiliza.
+4. Faça uma pergunta ao Silvinho que gere títulos, listas e tabelas para conferir a apresentação.
+
+SUPABASE
+A pasta supabase/functions/silvinho-assistant/index.ts está incluída apenas para manter o pacote completo e rastreável.
+NÃO é necessário publicar novamente a Edge Function para corrigir a apresentação Markdown.
+NÃO execute SQL nem faça alterações no Supabase para esta correção.
+
+OBSERVAÇÃO
+A correção de Markdown é feita no frontend. Os cálculos, consultas e regras da Edge Function não foram modificados.

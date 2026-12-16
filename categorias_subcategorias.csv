@@ -1,0 +1,71 @@
+﻿category_id;category_name;subcategory_id;subcategory_name;aliases
+proteinas_animais;Proteínas animais;carne_bovina;Carne bovina;boi | carne de boi | patinho | acém | alcatra | coxão mole | carne moída
+proteinas_animais;Proteínas animais;aves;Aves;frango | peito de frango | coxa | sobrecoxa | peru
+proteinas_animais;Proteínas animais;suinos;Suínos;porco | carne suína | bacon | linguiça suína | costela suína
+proteinas_animais;Proteínas animais;pescados;Peixes e frutos do mar;peixe | tilápia | sardinha | atum | camarão
+proteinas_animais;Proteínas animais;ovos;Ovos;ovo | ovos de galinha | ovo caipira
+proteinas_animais;Proteínas animais;embutidos;Embutidos e frios;presunto | mortadela | salsicha | salame | peito de peru
+leguminosas;Leguminosas;feijoes;Feijões;feijão carioca | feijão preto | feijão verde | feijão fradinho | feijão macassa
+leguminosas;Leguminosas;lentilhas;Lentilhas;lentilha
+leguminosas;Leguminosas;ervilhas;Ervilhas;ervilha
+leguminosas;Leguminosas;grao_de_bico;Grão-de-bico;grão de bico
+leguminosas;Leguminosas;soja_derivados;Soja e derivados;soja | proteína de soja | tofu
+laticinios;Laticínios;leites;Leites;leite integral | leite desnatado | leite em pó | leite sem lactose
+laticinios;Laticínios;queijos;Queijos;muçarela | mussarela | queijo coalho | prato | minas
+laticinios;Laticínios;iogurtes;Iogurtes e bebidas lácteas;iogurte | bebida láctea | coalhada
+laticinios;Laticínios;manteigas_cremes;Manteigas e cremes;manteiga | creme de leite | nata
+laticinios;Laticínios;requeijao_creamcheese;Requeijão e cream cheese;requeijão | cream cheese
+frutas;Frutas;frutas_frescas;Frutas frescas;banana | maçã | laranja | mamão | melancia | uva | manga | abacaxi | pera | goiaba
+frutas;Frutas;frutas_secas;Frutas secas;uva-passa | ameixa seca | damasco
+frutas;Frutas;polpas;Polpas de frutas;polpa de acerola | polpa de maracujá | polpa de fruta
+verduras;Verduras e folhas;folhas;Folhas;alface | couve | rúcula | espinafre | acelga | agrião
+verduras;Verduras e folhas;ervas_frescas;Ervas frescas;coentro | cebolinha | salsa | hortelã
+legumes_hortalicas;Legumes e hortaliças;frutos_hortalicas;Hortaliças-fruto;tomate | pepino | pimentão | abobrinha | berinjela | quiabo
+legumes_hortalicas;Legumes e hortaliças;legumes_raizes;Legumes e raízes;cenoura | beterraba | rabanete
+legumes_hortalicas;Legumes e hortaliças;bulbos;Bulbos;cebola | alho-poró
+legumes_hortalicas;Legumes e hortaliças;flores_comestiveis;Flores comestíveis;brócolis | couve-flor
+cereais;Cereais;arroz;Arroz;arroz branco | arroz integral | arroz parboilizado
+cereais;Cereais;milho;Milho e derivados;milho verde | fubá | canjica | pipoca
+cereais;Cereais;aveia;Aveia;aveia em flocos | farelo de aveia
+cereais;Cereais;trigo_graos;Trigo e outros grãos;trigo | cevada | centeio | quinoa
+cereais;Cereais;farinhas;Farinhas e féculas;farinha de trigo | farinha de milho | polvilho | amido de milho
+massas_panificados;Massas e panificados;massas_secas;Massas secas;macarrão | espaguete | penne
+massas_panificados;Massas e panificados;paes;Pães;pão francês | pão de forma | pão de hambúrguer
+massas_panificados;Massas e panificados;biscoitos;Biscoitos e torradas;biscoito | bolacha | torrada
+massas_panificados;Massas e panificados;massas_refrigeradas;Massas frescas e refrigeradas;massa de pastel | massa de pizza | nhoque
+tuberculos_raizes;Tubérculos e raízes;batatas;Batatas;batata inglesa | batata-doce
+tuberculos_raizes;Tubérculos e raízes;raizes;Raízes e tubérculos;macaxeira | mandioca | aipim | inhame | cará | macaxeira
+temperos_especiarias;Temperos e especiarias;temperos_naturais;Temperos naturais;alho | cebola | coentro | cebolinha | salsa
+temperos_especiarias;Temperos e especiarias;ervas_secas;Ervas aromáticas secas;orégano | manjericão | alecrim | tomilho | louro
+temperos_especiarias;Temperos e especiarias;especiarias;Especiarias;cominho | canela | cravo | noz-moscada | cúrcuma | açafrão
+temperos_especiarias;Temperos e especiarias;pimentas;Pimentas;pimenta-do-reino | pimenta-calabresa | pimenta-malagueta | páprica
+temperos_especiarias;Temperos e especiarias;misturas_prontas;Misturas e temperos industrializados;tempero completo | caldo de galinha | caldo de carne | sazon
+molhos_condimentos;Molhos e condimentos;molhos;Molhos;ketchup | mostarda | maionese | molho de tomate | molho shoyu | molho inglês
+molhos_condimentos;Molhos e condimentos;conservas;Conservas e pastas;azeitona | palmito | picles | alcaparra
+oleos_gorduras;Óleos e gorduras;oleos;Óleos;óleo de soja | óleo de girassol | óleo de canola
+oleos_gorduras;Óleos e gorduras;azeites;Azeites;azeite de oliva
+oleos_gorduras;Óleos e gorduras;gorduras_pastosas;Gorduras e cremes vegetais;margarina |  gordura vegetal
+acucares_doces;Açúcares e doces;acucares;Açúcares e adoçantes;açúcar | adoçante
+acucares_doces;Açúcares e doces;chocolates;Chocolates e confeitos;chocolate | bombom | cacau
+acucares_doces;Açúcares e doces;doces_sobremesas;Doces e sobremesas;geleia | doce de leite | pudim | gelatina
+acucares_doces;Açúcares e doces;mel;Mel e xaropes;mel | melado
+bebidas;Bebidas;agua;Água;água mineral | água com gás
+bebidas;Bebidas;cafes_chas;Cafés e chás;café | chá | erva-mate
+bebidas;Bebidas;sucos;Sucos;suco | néctar
+bebidas;Bebidas;refrigerantes;Refrigerantes;refrigerante
+bebidas;Bebidas;bebidas_outros;Outras bebidas;água de coco | isotônico
+sal_ingredientes;Sal e ingredientes culinários;sal;Sal;sal refinado | sal grosso
+sal_ingredientes;Sal e ingredientes culinários;vinagres;Vinagres;vinagre de álcool | vinagre de maçã
+sal_ingredientes;Sal e ingredientes culinários;fermentos;Fermentos e agentes culinários;fermento químico | fermento biológico | bicarbonato
+refeicoes_prontas;Refeições prontas e congelados;pratos_prontos;Pratos prontos;lasanha congelada | pizza | escondidinho
+refeicoes_prontas;Refeições prontas e congelados;hamburgueres;Hambúrgueres e empanados;hambúrguer | nuggets | empanado
+refeicoes_prontas;Refeições prontas e congelados;vegetais_congelados;Vegetais congelados;seleta de legumes | brócolis congelado
+limpeza;Limpeza doméstica;detergentes;Detergentes;detergente | lava-louças
+limpeza;Limpeza doméstica;lavanderia;Lavanderia;sabão em pó | sabão líquido | amaciante
+limpeza;Limpeza doméstica;desinfetantes;Desinfetantes e sanitizantes;desinfetante | água sanitária
+limpeza;Limpeza doméstica;limpeza_superficies;Limpadores de superfície;multiuso | limpa-vidros | limpador
+limpeza;Limpeza doméstica;acessorios_limpeza;Acessórios de limpeza;esponja | pano | vassoura | saco de lixo
+higiene_pessoal;Higiene pessoal;banho;Banho;sabonete | shampoo | condicionador
+higiene_pessoal;Higiene pessoal;higiene_bucal;Higiene bucal;creme dental | escova de dentes | fio dental
+higiene_pessoal;Higiene pessoal;cuidados_pessoais;Cuidados pessoais;desodorante | papel higiênico | absorvente
+outros;Outros / Não classificados;pendente_identificacao;Pendente de identificação;produto não identificado
