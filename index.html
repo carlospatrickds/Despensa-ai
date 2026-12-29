@@ -61,8 +61,8 @@
 
 <section class="page" id="page-lista">
  <div class="page-head"><div><h1>Lista de compras</h1><p class="muted" id="listCount"></p></div></div>
- <article class="panel list-entry"><form id="listForm" class="list-form"><button type="button" class="mic-btn" id="listMic" aria-pressed="false" aria-label="Falar os itens da lista"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></button><input id="listText" maxlength="1000" autocomplete="off" aria-label="Itens para comprar" placeholder="Ex.: leite, 2 kg de arroz"><button type="submit" class="primary" id="listAdd">Adicionar</button></form>
- <p class="muted">Toque no microfone, fale os itens (“água, macarrão e feijão”) e toque de novo para terminar.</p>
+ <article class="panel list-entry"><form id="listForm" class="list-form"><button type="button" class="mic-btn" id="listMic" aria-pressed="false" aria-label="Falar os itens da lista"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></button><input id="listText" maxlength="1000" autocomplete="off" aria-label="Itens para comprar" placeholder="Ex.: leite, 2 kg de arroz"><button type="submit" class="primary" id="listAdd">Adicionar</button><div class="voice-controls"><span class="voice-state" role="status"></span><button type="button" class="secondary" data-voice="pause">Pausar</button><button type="button" class="primary" data-voice="stop">Finalizar</button></div></form>
+ <p class="muted">Toque no microfone, fale os itens (“água, macarrão e feijão”) e finalize.</p>
  <div id="listFeedback" class="feedback" aria-live="polite"></div></article>
  <article class="panel list-doubts" id="listDoubts" hidden></article>
  <div class="list-estimate" id="listEstimate" hidden></div>
@@ -111,8 +111,8 @@
   <div class="dictation" id="dictation">
    <label for="buyText">O que você comprou?</label>
    <textarea id="buyText" rows="3" maxlength="3000" placeholder="Ex.: 2 leites 10 reais, arroz de 5 quilos 28,90, meio quilo de queijo 22"></textarea>
-   <div class="dictation-actions"><button type="button" class="mic-btn" id="buyMic" aria-pressed="false" aria-label="Falar os itens comprados"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></button><button type="button" class="primary" id="buyFill">Preencher com IA</button></div>
-   <p class="muted">Diga item, quantidade e valor pago. Se quiser, diga também a loja e a data. Toque no microfone uma vez para começar e outra para terminar.</p>
+   <div class="dictation-actions" id="buyControls"><button type="button" class="mic-btn" id="buyMic" aria-pressed="false" aria-label="Falar os itens comprados"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></button><button type="button" class="primary" id="buyFill">Preencher com IA</button><div class="voice-controls"><span class="voice-state" role="status"></span><button type="button" class="secondary" data-voice="pause">Pausar</button><button type="button" class="primary" data-voice="stop">Finalizar</button></div></div>
+   <p class="muted">Diga item, quantidade e valor pago. Se quiser, diga também a loja e a data. Toque no microfone para começar; dá para pausar, continuar e finalizar.</p>
    <div id="buyStatus" class="feedback" aria-live="polite"></div>
   </div>
   <h3 class="manual-title">Dados da compra</h3>

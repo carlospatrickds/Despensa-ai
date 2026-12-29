@@ -954,26 +954,30 @@ async function handleSilvinho(text){
 const SpeechEngine=window.SpeechRecognition||window.webkitSpeechRecognition;let recognition=null;
 const VOICE={
  silvinho:{mic:'#silvinhoMic',field:'#silvinhoQuestion',idle:'Escreva aqui',label:'Falar com o Silvinho',done:t=>{speakReplies=true;handleSilvinho(t)}},
- list:{hold:true,status:'#listFeedback',mic:'#listMic',field:'#listText',idle:'Ex.: leite, 2 kg de arroz',label:'Falar os itens da lista',done:t=>addSpokenToList(t,'voice')},
- buy:{hold:true,status:'#buyStatus',mic:'#buyMic',field:'#buyText',idle:'Ex.: 2 leites 10 reais, arroz de 5 quilos 28,90, meio quilo de queijo 22',label:'Falar os itens comprados',append:true,done:()=>{}},
+ list:{hold:true,status:'#listFeedback',box:'#listForm',mic:'#listMic',field:'#listText',idle:'Ex.: leite, 2 kg de arroz',label:'Falar os itens da lista',done:t=>addSpokenToList(t,'voice')},
+ buy:{hold:true,status:'#buyStatus',box:'#buyControls',mic:'#buyMic',field:'#buyText',idle:'Ex.: 2 leites 10 reais, arroz de 5 quilos 28,90, meio quilo de queijo 22',label:'Falar os itens comprados',append:true,done:()=>{}},
 };
-function setListening(on,v=VOICE.silvinho){const b=$(v.mic);b.classList.toggle('listening',on);b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',on?'Parar de ouvir':v.label);$(v.field).placeholder=on?'Pode falar...':v.idle;if(v.hold){$(v.field).readOnly=on;$(v.status).textContent=on?'Gravando. Pode fazer pausas; toque no microfone de novo para terminar.':''}}
+function setListening(on,v=VOICE.silvinho){const b=$(v.mic);b.classList.toggle('listening',on);b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',on?'Parar de ouvir':v.label);$(v.field).placeholder=on?'Pode falar...':v.idle;if(v.hold){$(v.field).readOnly=on;$(v.status).textContent='';$(v.box).classList.toggle('recording',on);showPaused(v,false)}}
+function showPaused(v,paused,why=''){const box=$(v.box);box.classList.toggle('paused',paused);box.querySelector('[data-voice=pause]').textContent=paused?'Continuar':'Pausar';box.querySelector('.voice-state').textContent=paused?why||'Pausado':'Gravando...'}
 // Junta os trechos entre pausas. "2 quilos de" + "arroz" é o mesmo item, então não leva vírgula.
 function joinSpeech(a,b){return !a||!b?a||b:/(^|\s)(de|do|da|com|sem|por|a|e|\d+|uma?|dois|duas|tr[eê]s|meio|meia|reais|quilos?|litros?|pacotes?)$/i.test(a)&&!/(^|\s)reais$/i.test(a)&&!/\d$/.test(a)?`${a} ${b}`:`${a}, ${b}`}
 const SILENCE_LIMIT=120000;
-// O navegador encerra o reconhecimento a cada pausa. Com "hold", o app religa sozinho até a pessoa tocar de novo.
+// O navegador encerra o reconhecimento a cada silêncio. Com "hold", o app religa sozinho; quem pausa e finaliza é a pessoa.
+// Imprevistos (sem internet, troca de aplicativo, silêncio longo) viram pausa: nada do que foi dito se perde.
 function toggleListening(v=VOICE.silvinho){
  if(recognition){recognition.stop();return}
  if(!SpeechEngine){$(v.field).focus();return toast('Este navegador não ouve a voz. Use o microfone do teclado para ditar.')}
  window.speechSynthesis?.cancel();
- const before=v.append?$(v.field).value.trim().replace(/[,\s]+$/,''):'';let spoken='',heard='',rec=null,timer=0,stopping=false,failed='',quick=0,lastVoice=Date.now(),lock=null;
+ const before=v.append?$(v.field).value.trim().replace(/[,\s]+$/,''):'';let spoken='',heard='',rec=null,timer=0,stopping=false,paused=false,failed='',quick=0,lastVoice=Date.now(),lock=null;
  const all=()=>joinSpeech(spoken,heard),shown=()=>joinSpeech(before,all()),show=()=>{const f=$(v.field);f.value=shown();f.scrollTop=f.scrollHeight};
  const finish=()=>{
-  clearTimeout(timer);lock?.release?.().catch(()=>{});lock=null;const text=all();recognition=null;setListening(false,v);$(v.field).value=v.append?shown():'';if(failed==='aborted')return;
+  clearTimeout(timer);lock?.release?.().catch(()=>{});lock=null;const text=all();recognition=null;setListening(false,v);$(v.field).value=v.append||(v.hold&&failed)?shown():'';if(failed==='aborted')return;
   const problem=failed==='not-allowed'||failed==='service-not-allowed'?'O microfone está bloqueado. Libere nas permissões do site e toque de novo.':failed==='network'?'Sem conexão para entender a voz. Tente de novo ou escreva.':'';
   if(text){if(problem)toast('A gravação parou: '+problem+' O que você já disse foi mantido.',8000);return v.done(text)}
   toast(problem||'Não ouvi nada. Toque no microfone e fale de novo.');
  };
+ const rest=why=>{paused=true;failed='';quick=0;lock?.release?.().catch(()=>{});lock=null;showPaused(v,true,why)};
+ const awake=()=>{if(v.hold)navigator.wakeLock?.request('screen').then(x=>{if(recognition&&!paused)lock=x;else x.release()}).catch(()=>{})};
  const listen=()=>{
   const own=rec=new SpeechEngine(),began=Date.now();own.lang='pt-BR';own.interimResults=true;own.continuous=false;own.maxAlternatives=1;
   own.onresult=e=>{if(own!==rec)return;heard=[...e.results].map(x=>x[0].transcript).join(' ').trim();lastVoice=Date.now();show()};
@@ -981,17 +985,22 @@ function toggleListening(v=VOICE.silvinho){
   own.onend=()=>{
    if(own!==rec)return;rec=null;quick=!heard&&Date.now()-began<400?quick+1:0;spoken=all();heard='';
    const pause=!failed||failed==='no-speech'||(failed==='aborted'&&!stopping&&!document.hidden);
-   if(!v.hold||stopping||!pause||document.hidden||quick>5)return finish();
-   if(Date.now()-lastVoice>SILENCE_LIMIT){toast('Parei de gravar depois de 2 minutos sem ouvir nada.');failed=spoken?'':'aborted';return finish()}
+   if(!v.hold||stopping||(!pause&&failed!=='network'&&failed!=='aborted'))return finish();
+   if(paused)return rest();
+   if(failed==='network')return rest('Pausado: sem internet');
+   if(document.hidden)return rest();
+   if(quick>5)return rest('Pausado: o microfone parou');
+   if(Date.now()-lastVoice>SILENCE_LIMIT)return rest('Pausado: 2 minutos sem ouvir nada');
    failed='';again(quick?300:0);
   };
   own.start();
  };
- const again=(wait,tries=0)=>{timer=setTimeout(()=>{try{listen()}catch(err){rec=null;if(tries<5)again(300,tries+1);else finish()}},wait)};
- recognition={stop(){stopping=true;clearTimeout(timer);rec?rec.stop():finish()},abort(){stopping=true;clearTimeout(timer);if(rec)rec.abort();else{failed='aborted';finish()}}};
- try{listen();setListening(true,v);if(v.hold)navigator.wakeLock?.request('screen').then(x=>{if(recognition)lock=x;else x.release()}).catch(()=>{})}
+ const again=(wait,tries=0)=>{timer=setTimeout(()=>{try{listen()}catch(err){rec=null;if(tries<5)again(300,tries+1);else if(v.hold)rest('Pausado: o microfone parou');else finish()}},wait)};
+ recognition={target:v,pause(){if(paused){paused=false;failed='';lastVoice=Date.now();showPaused(v,false);awake();again(0)}else{paused=true;clearTimeout(timer);showPaused(v,true);rec?rec.stop():rest()}},stop(){stopping=true;clearTimeout(timer);rec?rec.stop():finish()},abort(){stopping=true;clearTimeout(timer);if(rec)rec.abort();else{failed='aborted';finish()}}};
+ try{listen();setListening(true,v);awake()}
  catch(err){recognition=null;setListening(false,v);toast('Não consegui abrir o microfone: '+err.message)}
 }
+$$('[data-voice=pause]').forEach(b=>b.onclick=()=>recognition?.pause());$$('[data-voice=stop]').forEach(b=>b.onclick=()=>recognition?.stop());
 $('#silvinhoMic').onclick=()=>toggleListening();$('#listMic').onclick=()=>toggleListening(VOICE.list);$('#buyMic').onclick=()=>toggleListening(VOICE.buy);
 $('#silvinhoFab').onclick=()=>{page('silvinho');if(SpeechEngine)toggleListening();else $('#silvinhoQuestion').focus()};
 async function askSilvinho(question){
@@ -1178,7 +1187,7 @@ function renderList(){
  $$('[data-list-keep]').forEach(b=>b.onclick=()=>{$('#listFeedback').textContent='';changeListItems([get(b.dataset.listKeep)],{needs_review:false})});
  if(done.length)$('#clearChecked').onclick=()=>removeListItems(done);
 }
-$('#listForm').onsubmit=e=>{e.preventDefault();const text=$('#listText').value.trim();if(!text||listBusy)return;recognition?.abort();$('#listText').value='';addSpokenToList(text)};
+$('#listForm').onsubmit=e=>{e.preventDefault();if(recognition)return recognition.stop();const text=$('#listText').value.trim();if(!text||listBusy)return;recognition?.abort();$('#listText').value='';addSpokenToList(text)};
 // Depois de uma saída: diz que foi para a lista e deixa recusar a reposição.
 function offerNoRestock(el,pid,wasListed){
  const it=listItemOf(pid);if(!it||wasListed||it.source!=='stock')return;

@@ -202,4 +202,5 @@ Painel mensal com seleção de competência e Kanban semanal de compras registra
 
 ## Versão 1.6.1 — gravação contínua
 
-- Na lista e na compra ditada, o microfone segue ouvindo entre pausas até o segundo toque (ou 2 minutos de silêncio). O Silvinho continua com uma fala por vez.
+- Na lista e na compra ditada: começar, **Pausar**, **Continuar** e **Finalizar**. O app religa o reconhecimento entre os silêncios.
+- Sem internet, troca de aplicativo ou 2 minutos de silêncio viram pausa, sem perder o texto. O Silvinho continua com uma fala por vez.
