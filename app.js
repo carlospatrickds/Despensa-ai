@@ -1123,10 +1123,27 @@ async function removeListItems(items){
  return true;
 }
 function listGroup(it){const p=listProduct(it);return p&&!needsSegment(p)?p.category:groceryAt(wordStems(it.name))?.kinds[0]?.cat||'Outros'}
+// Estimativa pelo último preço pago. Sem compra anterior, ou sem como converter a medida, não estima.
+function estimateFor(it){
+ const p=listProduct(it),ids=new Set((p?[p]:listCandidates(it.name)).map(x=>x.id));if(!ids.size)return null;
+ const real=i=>product(i.product_id)?.merged_into_id||i.product_id;let last=null;
+ for(const buy of db.purchases){if(last&&buy.date<=last.date)continue;const items=(buy.items||[]).filter(i=>ids.has(real(i))&&num(i.total)>0);if(items.length)last={date:buy.date,items}}
+ if(!last)return null;
+ const sum=f=>last.items.reduce((a,i)=>a+f(i),0),paid=sum(i=>num(i.total)),got=last.items.map(i=>itemAmount(i,product(i.product_id))),total=k=>got.reduce((a,x)=>a+x[k],0),units=total('units');
+ const wanted={kg:['kg',1],g:['kg',.001],L:['L',1],ml:['L',.001]}[it.unit];let value=null;
+ if(it.quantity&&wanted){const had=total(wanted[0]);if(had>0)value=paid/had*it.quantity*wanted[1]}
+ else if(units>0)value=paid/units*(it.quantity||1);
+ else if(!it.quantity)value=paid;// vendido a peso: repete o último gasto
+ return value>0?{value:round2(value),date:last.date}:null;
+}
+function listEstimate(items){const known=items.map(estimateFor).filter(Boolean);return {value:round2(known.reduce((a,x)=>a+x.value,0)),known:known.length,unknown:items.length-known.length}}
+const noHistory=n=>n===1?'1 item ficou de fora, sem compra anterior para comparar':`${n} itens ficaram de fora, sem compra anterior para comparar`;
 function renderList(){
  const problem=listProblem(),list=db.list||[],open=list.filter(x=>!x.doubt&&!x.checked),doubts=list.filter(x=>x.doubt),done=list.filter(x=>x.checked&&!x.doubt);
  $('#listCount').textContent=problem?'':open.length?`${open.length} ${open.length===1?'item':'itens'} para comprar`:'';
- const row=it=>`<li class="${it.checked?'done':''}"><label><input type="checkbox" data-list-check="${it.id}" ${it.checked?'checked':''}><span><strong>${esc(listName(it))}</strong>${it.quantity||it.source==='stock'?`<small>${esc([it.quantity?qtyText(it.quantity,it.unit||'un'):'',it.source==='stock'?(productBalance(listProduct(it)?.id)<=1e-9?'Acabou na despensa':'Está acabando'):''].filter(Boolean).join('. '))}</small>`:''}</span></label><button type="button" class="list-remove" data-list-remove="${it.id}" aria-label="Remover ${esc(listName(it))} da lista">×</button></li>`;
+ const row=it=>{const est=estimateFor(it);return `<li class="${it.checked?'done':''}"><label><input type="checkbox" data-list-check="${it.id}" ${it.checked?'checked':''}><span><strong>${esc(listName(it))}</strong>${it.quantity||it.source==='stock'||est?`<small>${esc([it.quantity?qtyText(it.quantity,it.unit||'un'):'',it.source==='stock'?(productBalance(listProduct(it)?.id)<=1e-9?'Acabou na despensa':'Está acabando'):'',est?`Último preço: ${shortDate(est.date)}`:''].filter(Boolean).join('. '))}</small>`:''}</span>${est?`<b class="est" aria-label="Estimativa de ${money(est.value)}">≈ ${money(est.value)}</b>`:''}</label><button type="button" class="list-remove" data-list-remove="${it.id}" aria-label="Remover ${esc(listName(it))} da lista">×</button></li>`};
+ const guess=listEstimate(open),box=$('#listEstimate');box.hidden=!open.length||!guess.known;
+ box.innerHTML=box.hidden?'':`<div><span>Estimativa</span><strong>≈ ${money(guess.value)}</strong></div><p>É só uma ideia, pelos últimos preços que você pagou. Os preços podem variar.${guess.unknown?` ${noHistory(guess.unknown)}.`:''}</p>`;
  $('#listDoubts').hidden=!doubts.length;
  $('#listDoubts').innerHTML=doubts.length?`<h2>Não reconheci</h2><p>Não estão nos seus produtos. Quer comprar mesmo assim?</p>${doubts.map(it=>`<div class="doubt-row"><strong>${esc(it.name)}</strong><button type="button" class="secondary" data-list-keep="${it.id}">Manter</button><button type="button" class="danger-outline" data-list-remove="${it.id}">Remover</button></div>`).join('')}`:'';
  const groups=new Map();for(const it of open){const g=listGroup(it);groups.set(g,[...(groups.get(g)||[]),it])}
@@ -1162,7 +1179,7 @@ function parseListCommand(text){
 }
 async function runListCommand(cmd,text){
  const problem=listProblem();if(problem)return silvinhoSays(problem);const open=db.list.filter(x=>!x.doubt&&!x.checked);
- if(cmd.action==='show')return silvinhoSays(open.length?`Para comprar: ${joinNames(open.map(x=>listName(x)+(x.quantity?` (${qtyText(x.quantity,x.unit||'un')})`:'')))}.`:'Sua lista de compras está vazia.');
+ if(cmd.action==='show')return silvinhoSays(open.length?`Para comprar: ${joinNames(open.map(x=>listName(x)+(x.quantity?` (${qtyText(x.quantity,x.unit||'un')})`:'')))}.${(e=>e.known?` Estimativa de ${money(e.value)}, pelos últimos preços pagos; pode variar.${e.unknown?` ${noHistory(e.unknown)}.`:''}`:'')(listEstimate(open))}`:'Sua lista de compras está vazia.');
  try{
   if(cmd.action==='remove'){
    const {items}=parseShoppingText(plainText(text).replace(REMOVE_VERBS,' ')),gone=[],missed=[];

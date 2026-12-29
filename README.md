@@ -197,3 +197,4 @@ Painel mensal com seleção de competência e Kanban semanal de compras registra
 - O valor dito vale pelo item inteiro, salvo “cada” ou “o quilo”. As contas são feitas na função, não pela IA. Item sem valor fica pendente.
 - Usa a função `lista-compras` 1.1.0 (`modo: "compra"`). Sem migração.
 - Escolha de segmento por busca: digitar “do” mostra Doces; palavras como “churros” ou “detergente” levam ao segmento certo. Dicionário ampliado.
+- Lista: estimativa pelo último preço pago em cada item, com total. Itens sem compra anterior ficam fora e isso é avisado.

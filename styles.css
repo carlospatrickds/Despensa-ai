@@ -257,6 +257,8 @@ hr{margin:24px 0;border:0;border-top:1px solid var(--line)}
 .silvinho-fab .ic{position:absolute;right:-7px;bottom:-5px;width:28px;height:28px;padding:5px;border-radius:50%;background:var(--yellow);color:var(--ink)}
 .list-form{display:flex;align-items:center;gap:10px}.list-form input{flex:1;min-width:0;height:50px;padding:0 13px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface)}.list-form+.muted{margin-top:10px}
 .list-doubts{background:var(--warn-bg);border:2px solid var(--yellow)}.doubt-row{display:flex;align-items:center;gap:8px;padding-top:12px}.doubt-row strong{flex:1;min-width:0;overflow-wrap:anywhere}
+.list-estimate{margin-bottom:18px;padding:16px 20px;border-radius:14px;background:var(--cupom);color:var(--cupom-ink)}.list-estimate div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-weight:600}.list-estimate strong{color:var(--ink);font:400 24px var(--display);letter-spacing:-.02em}.list-estimate p{margin-top:4px;font-size:14px}
+.shopping-list label>span{flex:1;min-width:0}.shopping-list .est{flex:none;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
 .shopping-list h3{margin:20px 0 2px;font:700 14px var(--body);letter-spacing:0;color:var(--muted)}.shopping-list #listOpen>h3:first-child{margin-top:0}
 .shopping-list ul{margin:0;padding:0;list-style:none}.shopping-list li{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
 .shopping-list label{display:flex;flex:1;min-width:0;align-items:center;gap:14px;min-height:54px;padding:8px 0;cursor:pointer}.shopping-list label strong,.shopping-list label small{display:block;overflow-wrap:anywhere}.shopping-list label small{color:var(--muted);font-size:14px;font-weight:400}
