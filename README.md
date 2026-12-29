@@ -1,4 +1,4 @@
-Versão do aplicativo: 1.0.0 | Endpoint hyper-processor: 0.7.6
+Versão do aplicativo: 1.0.1 | Endpoint hyper-processor: 0.7.6
 
 # Despensa — Controle inteligente de compras e estoque (MVP 0.4)
 
@@ -132,3 +132,9 @@ Painel mensal com seleção de competência e Kanban semanal de compras registra
 - Paleta: índigo `#2b2a8c`, cupom `#fff1b0`, amarelo `#f4c542`, fundo `#eceef5`, texto `#1c1b33`. Tipos: Archivo Black (títulos e valores) e DM Sans (texto).
 - Aviso em qualquer tela quando falta entrar na conta.
 - `styles.css` foi reescrito em um único bloco organizado. Não exige migração no Supabase.
+
+
+## Versão 1.0.1 — conexão gravada
+
+- A URL e a chave publicável já vêm no app: em um aparelho novo, basta entrar com e-mail e senha.
+- Mantenha o cadastro de novos usuários desativado no Supabase, porque a leitura por IA aceita qualquer usuário autenticado.

@@ -1,4 +1,4 @@
-// Despensa-ai v1.0.0 — redesign: gastos em forma de cupom fiscal
+// Despensa-ai v1.0.1 — redesign: gastos em forma de cupom fiscal
 // Script clássico com defer: permite abrir por Live Server e também evita
 // o bloqueio de módulos ES quando o usuário abre index.html diretamente.
 window.addEventListener('error', (event) => {
@@ -18,9 +18,14 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 // não impede a navegação local nem a abertura da tela de Configurações.
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const KEY='despensa_v01';
+// Conexão padrão do app. A chave publicável é feita para ficar no navegador; o acesso é protegido por login e RLS.
+// Nunca coloque aqui a service_role nem a chave da OpenAI.
+const DEFAULT_SETTINGS={url:'https://nwguwnrorwmitqhdhecb.supabase.co',key:'sb_publishable_rham2BnT7qu863PckeJMug_ArofoAqF',aiEndpoint:''};
+// Só usa o padrão quando não há conexão completa salva neste navegador.
+function withDefaultSettings(s){return s?.url&&s?.key?s:{...DEFAULT_SETTINGS}}
 // Data do aparelho. toISOString() usa UTC e, no Brasil, vira o dia às 21h.
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
-let db=load();
+let db=load();db.settings=withDefaultSettings(db.settings);
 function load(){const empty={products:[],movements:[],purchases:[],settings:{}};try{const saved=JSON.parse(localStorage.getItem(KEY))||{};return {...empty,...saved,products:Array.isArray(saved.products)?saved.products:[],movements:Array.isArray(saved.movements)?saved.movements:[],purchases:Array.isArray(saved.purchases)?saved.purchases:[],settings:saved.settings&&typeof saved.settings==='object'?saved.settings:{}}}catch{return empty}}
 function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
 function id(){return crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random())}
@@ -587,7 +592,7 @@ async function askSilvinho(question){
 $('#silvinhoForm')?.addEventListener('submit',async e=>{e.preventDefault();const input=$('#silvinhoQuestion'),q=input.value.trim();if(!q)return;appendSilvinhoMessage('user',q);input.value='';$('#silvinhoSend').disabled=true;try{await askSilvinho(q)}finally{$('#silvinhoSend').disabled=false;input.focus()}});
 $$('[data-silvinho-prompt]').forEach(b=>b.addEventListener('click',()=>{$('#silvinhoQuestion').value=b.dataset.silvinhoPrompt;$('#silvinhoForm').requestSubmit()}));
 
-$('#settingsForm').onsubmit=e=>{e.preventDefault();db.settings={url:$('#sbUrl').value.trim().replace(/\/$/,''),key:$('#sbKey').value.trim(),aiEndpoint:$('#aiEndpoint').value.trim()};save();$('#settingsFeedback').textContent='Configurações salvas neste navegador. A autenticação ficará disponível após validar a conexão.';initSupabase();toast('Configurações salvas.');};
+$('#settingsForm').onsubmit=e=>{e.preventDefault();db.settings=withDefaultSettings({url:$('#sbUrl').value.trim().replace(/\/$/,''),key:$('#sbKey').value.trim(),aiEndpoint:$('#aiEndpoint').value.trim()});save();$('#settingsFeedback').textContent='Configurações salvas neste navegador. A autenticação ficará disponível após validar a conexão.';initSupabase();toast('Configurações salvas.');};
 let supabaseClient=null;
 let activeHousehold=null;
 let cloudReady=false;
@@ -671,7 +676,7 @@ $('#householdForm').onsubmit=async e=>{
  $('#householdFeedback').textContent='Residência criada com sucesso. Identificador: '+data+'. Seu usuário foi vinculado como proprietário.';
  $('#householdForm').hidden=true;await loadHouseholds();
 };
-$('#clearData').onclick=()=>{if(confirm('Apagar todos os dados locais deste aplicativo? Esta ação não pode ser desfeita.')){localStorage.removeItem(KEY);db=load();render();toast('Dados locais apagados.')}};
+$('#clearData').onclick=()=>{if(confirm('Apagar todos os dados locais deste aplicativo? Esta ação não pode ser desfeita.')){localStorage.removeItem(KEY);db=load();db.settings=withDefaultSettings(db.settings);render();toast('Dados locais apagados.')}};
 let authChecked=false;
 // Sem login o app não lê nota nem grava: avisa em qualquer tela, com o próximo passo.
 function updateAuthNotice(){
