@@ -1,4 +1,4 @@
-// Despensa-ai v1.6.2 — redesign: gastos em forma de cupom fiscal
+// Despensa-ai v1.6.3 — redesign: gastos em forma de cupom fiscal
 // Script clássico com defer: permite abrir por Live Server e também evita
 // o bloqueio de módulos ES quando o usuário abre index.html diretamente.
 window.addEventListener('error', (event) => {
@@ -85,7 +85,7 @@ function initDictionaryForm(){
 initDictionaryForm();
 function addMovement(pid,delta,type,date,note,price=0,market=''){db.movements.unshift({id:id(),product_id:pid,delta,type,date:date||today(),note:note||'',price,market})}
 function closeMobileMenu(){const sidebar=$('#sidebar'),toggle=$('#mobileMenuToggle');document.body.classList.remove('menu-open');sidebar?.classList.remove('mobile-open');toggle?.setAttribute('aria-expanded','false');toggle?.setAttribute('aria-label','Abrir menu de navegação');}
-function page(name){$$('.page').forEach(x=>x.classList.toggle('active',x.id==='page-'+name));$$('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.page===name));closeMobileMenu();document.body.dataset.page=name;recognition?.abort();if(name!=='silvinho')window.speechSynthesis?.cancel();if(name==='lista')refreshList();if(name==='settings')$('#settingsBtn').blur();window.scrollTo(0,0);render()}
+function page(name){$$('.page').forEach(x=>x.classList.toggle('active',x.id==='page-'+name));$$('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.page===name));closeMobileMenu();document.body.dataset.page=name;recognition?.abort();if(name!=='silvinho')window.speechSynthesis?.cancel();if(name!=='tutorial')$('#tutorialVideo').pause();if(name==='lista')refreshList();if(name==='settings')$('#settingsBtn').blur();window.scrollTo(0,0);render()}
 $$('.nav-item').forEach(b=>b.onclick=()=>page(b.dataset.page));
 $('#mobileMenuToggle')?.addEventListener('click',()=>{const sidebar=$('#sidebar'),toggle=$('#mobileMenuToggle'),open=!sidebar.classList.contains('mobile-open');sidebar.classList.toggle('mobile-open',open);document.body.classList.toggle('menu-open',open);toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Fechar menu de navegação':'Abrir menu de navegação');});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMobileMenu();});
@@ -182,7 +182,8 @@ function renderSpending(){
  const box=$('#spendList');
  if(!data.segments.length){
   const last=db.purchases.map(p=>String(p.date||'').slice(0,7)).filter(Boolean).sort().at(-1);
-  box.innerHTML=`<div class="receipt-empty"><img src="assets/silvinho.webp" alt=""><p>Nenhuma compra em ${esc(range.label)}. Leia uma nota fiscal para ver seus gastos aqui.</p></div>`+(last?`<button type="button" class="secondary" id="goLastMonth">Ver ${esc(monthLabel(last))}</button>`:'');
+  box.innerHTML=`<div class="receipt-empty"><img src="assets/silvinho.webp" alt=""><p>Nenhuma compra em ${esc(range.label)}. Leia uma nota fiscal para ver seus gastos aqui.</p>${db.purchases.length?'':'<button type="button" class="secondary" id="openTutorial">Ver o tutorial</button>'}</div>`+(last?`<button type="button" class="secondary" id="goLastMonth">Ver ${esc(monthLabel(last))}</button>`:'');
+  if($('#openTutorial'))$('#openTutorial').onclick=()=>page('tutorial');
   if($('#goLastMonth'))$('#goLastMonth').onclick=()=>{period='month';setDashboardMonth(last)};return;
  }
  const gap=round2(data.total-data.itemsTotal),gapRow=Math.abs(gap)>=0.01?`<div class="spend-item"><div><strong>Diferença entre a nota e os itens</strong><small>Desconto, taxa ou item não lançado</small></div><div class="spend-amount"><span>${money(gap)}</span></div></div>`:'';
@@ -430,6 +431,7 @@ $('#postPurchase').onclick=async()=>{
  if(!cloudReady||!activeHousehold||!supabaseClient)return toast('Nuvem indisponível. Faça login e confirme a residência.');
  const market=$('#market').value.trim(),date=$('#purchaseDate').value;
  if(!market||!date){const field=$(!market?'#market':'#purchaseDate');field.scrollIntoView({block:'center'});field.focus({preventScroll:true});return toast(!market?'Informe o mercado para lançar a compra.':'Informe a data da compra.');}
+ if(dateDoubt(date)&&!pendingAiExtraction&&!confirm(`${dateDoubt(date)} A data da compra está certa?`)){$('#purchaseDate').focus();return}
  const rows=$$('#purchaseItems .purchase-item'),items=[];let sum=0;
  for(const tr of rows){
   const pid=tr.querySelector('.it-product').value,p=product(pid);
@@ -661,7 +663,7 @@ function readingProblem(){
 function renderMismatch(){const text=readingProblem(),box=$('#aiMismatch'),spoken=!!pendingAiExtraction?.dictated;box.hidden=!text;box.querySelector('strong').textContent=spoken?'A soma não bate com o total que você disse':'A leitura não bate com a nota';$('#retakePhoto').hidden=spoken;$('#aiMismatchText').textContent=text}
 function lineMismatch(it){return it.price>0&&it.line>0&&it.line-it.count*it.price>Math.max(.05,it.line*.02)}
 $('#retakePhoto').onclick=()=>$('#cameraInput').click();
-function updateAiTotalCheck(){if(pendingAiExtraction?.autoTotal)$('#aiTotal').value=aiSum().toFixed(2);renderMismatch();const sum=aiSum(),total=parseAiNumber($('#aiTotal').value,0),diff=Math.round((sum-total)*100)/100;const el=$('#aiTotalCheck');el.className='ai-total-check '+(Math.abs(diff)<0.01?'ok':'warning');el.textContent=Math.abs(diff)<0.01?`Soma dos itens: ${aiMoney(sum)} — confere com o total da nota.`:`Soma dos itens: ${aiMoney(sum)}. Diferença em relação à nota: ${aiMoney(Math.abs(diff))} ${diff>0?'acima':'abaixo'}. Confira os valores antes de finalizar.`;$('#applyAi').disabled=!aiSummaryConfirmed||aiReviewState.some(x=>!x.canceled&&!x.confirmed)||!aiReviewState.some(x=>!x.canceled)}
+function updateAiTotalCheck(){showDateDoubt();if(pendingAiExtraction?.autoTotal)$('#aiTotal').value=aiSum().toFixed(2);renderMismatch();const sum=aiSum(),total=parseAiNumber($('#aiTotal').value,0),diff=Math.round((sum-total)*100)/100;const el=$('#aiTotalCheck');el.className='ai-total-check '+(Math.abs(diff)<0.01?'ok':'warning');el.textContent=Math.abs(diff)<0.01?`Soma dos itens: ${aiMoney(sum)} — confere com o total da nota.`:`Soma dos itens: ${aiMoney(sum)}. Diferença em relação à nota: ${aiMoney(Math.abs(diff))} ${diff>0?'acima':'abaixo'}. Confira os valores antes de finalizar.`;$('#applyAi').disabled=!aiSummaryConfirmed||aiReviewState.some(x=>!x.canceled&&!x.confirmed)||!aiReviewState.some(x=>!x.canceled)}
 function renderAiStep(){
  $('#aiList').hidden=false;
  renderAiList();
@@ -763,7 +765,16 @@ async function acceptAllAi(){
 $('#acceptAllAi').onclick=acceptAllAi;
 function renderAiItems(items){aiFocus=null;aiReviewState=items.map(fixPrintedSize).map(it=>({...it,line:it.line>0?it.line:round2(it.count*it.price),pid:matchProduct(it)?.id||'',confirmed:false,canceled:false,edited:false}));aiSummaryConfirmed=false;aiReviewIndex=0;$('#aiSummary').hidden=false;$('#aiItemReview').hidden=true;$('#aiSummaryCount').textContent=`A IA identificou ${items.length} itens. Confirme estabelecimento, data e total antes de revisar cada produto.`;$('#applyAi').disabled=true;}
 $('#aiTotal').addEventListener('input',()=>{if(aiSummaryConfirmed)updateAiTotalCheck()});
-$('#confirmAiSummary').onclick=()=>{if(!$('#aiMerchant').value.trim())return toast('Confirme o estabelecimento da compra.');if(!$('#aiDate').value)return toast('Confirme a data da compra.');if(parseAiNumber($('#aiTotal').value,0)<=0&&!pendingAiExtraction?.autoTotal)return toast('Informe um total válido para a nota.');aiSummaryConfirmed=true;$('#aiSummary').hidden=true;$('#aiItemReview').hidden=false;renderAiStep()};
+// Tutorial: tocar em uma etapa leva o vídeo até ela.
+$$('[data-chapter]').forEach(b=>b.onclick=()=>{const v=$('#tutorialVideo'),go=()=>{v.currentTime=Number(b.dataset.chapter);v.play().catch(()=>{})};v.scrollIntoView({behavior:'smooth',block:'start'});if(v.readyState>0)go();else{v.addEventListener('loadedmetadata',go,{once:true});v.preload='metadata';v.load()}});
+// A leitura às vezes troca o ano ("2020" por "2026"): data futura ou de mais de um ano pede confirmação.
+function dateDoubt(d){
+ if(!d)return '';const now=today(),shown=shortDate(d);if(d>now)return `${shown} ainda não chegou.`;
+ return d<`${Number(now.slice(0,4))-1}${now.slice(4)}`?`${shown} foi há mais de um ano.`:'';
+}
+function showDateDoubt(){const t=dateDoubt($('#aiDate').value),h=$('#aiDateHint');h.hidden=!t;h.textContent=t&&t+' Confira o ano no cupom.'}
+$('#aiDate').addEventListener('input',showDateDoubt);
+$('#confirmAiSummary').onclick=()=>{if(!$('#aiMerchant').value.trim())return toast('Confirme o estabelecimento da compra.');if(!$('#aiDate').value)return toast('Confirme a data da compra.');showDateDoubt();if(dateDoubt($('#aiDate').value)&&!confirm(`${dateDoubt($('#aiDate').value)} A data da compra está certa?`)){$('#aiDate').focus();return}if(parseAiNumber($('#aiTotal').value,0)<=0&&!pendingAiExtraction?.autoTotal)return toast('Informe um total válido para a nota.');aiSummaryConfirmed=true;$('#aiSummary').hidden=true;$('#aiItemReview').hidden=false;renderAiStep()};
 $('#discardAi').onclick=()=>{pendingAiExtraction=null;aiReviewState=[];$('#aiReviewPanel').hidden=true;$('#aiSummary').hidden=false;$('#aiItemReview').hidden=true;$('#aiItemCard').innerHTML='';$('#fileNames').textContent='';showPurchaseForm();toast('Leitura descartada. Nenhuma compra foi registrada.')};
 $('#applyAi').onclick=()=>{if(!pendingAiExtraction||!aiSummaryConfirmed)return;const active=aiReviewState.filter(x=>!x.canceled);if(!active.length||active.some(x=>!x.confirmed))return toast('Confirme ou cancele individualmente todos os itens.');const canceledCount=aiReviewState.filter(x=>x.canceled).length;const reviewedSum=active.reduce((a,x)=>a+Number(x.line||0),0);const invoiceValue=parseAiNumber($('#aiTotal').value,0);const delta=Math.abs(reviewedSum-invoiceValue);const summary=`CONFERÊNCIA CONCLUÍDA\n\n${aiReviewState.length} de ${aiReviewState.length} itens revisados.\nConfirmados: ${active.length}\nCancelados: ${canceledCount}\nSoma dos itens: ${aiMoney(reviewedSum)}\nTotal da nota: ${aiMoney(invoiceValue)}\n${delta<0.01?'Os valores conferem.':`Diferença: ${aiMoney(delta)}.`}\n\nDeseja continuar para a etapa de finalização da compra?`;if(delta>=0.01&&!confirm(summary))return;const mapped=[];for(const it of active){if(!it.pid||it.count<=0||it.content<=0||it.price<0||it.line<0)return toast('Há item com dados inválidos.');mapped.push({pid:it.pid,count:it.count,content:it.content,unit:it.unit,price:it.price,line:it.line,description:it.description,edited:it.edited})}$('#market').value=$('#aiMerchant').value.trim();$('#purchaseDate').value=$('#aiDate').value||today();$('#invoiceTotal').value=num($('#aiTotal').value).toFixed(2);$('#purchaseItems').innerHTML='';for(const it of mapped){const tr=itemRow();tr.querySelector('.it-product').value=it.pid;tr.querySelector('.it-count').value=it.count;tr.querySelector('.it-pack').value=it.content;tr.querySelector('.it-unit').value=it.unit;tr.querySelector('.it-price').value=it.price.toFixed(2);tr.querySelector('.it-total').value=round2(it.line).toFixed(2);tr.dataset.originalDescription=it.description+(it.edited?' [EDITADO NA REVISÃO]':'');$('#purchaseItems').append(tr)}updatePurchaseSum();$('#purchaseNote').value='Importado da nota fiscal por IA e revisado.';const sum=mapped.reduce((a,x)=>a+x.line,0),total=num($('#aiTotal').value),diff=Math.round((sum-total)*100)/100;$('#purchaseFeedback').textContent=`Revisão concluída: ${mapped.length} item(ns). Soma dos itens: ${money(sum)}; total da nota: ${money(total)}; diferença: ${money(Math.abs(diff))}. ${Math.abs(diff)<0.01?'Valores conferem.':'ATENÇÃO: os valores não conferem; revise antes de lançar.'}`;$('#aiReviewPanel').hidden=true;showPurchaseForm(true);page('notas');$('#purchasePanel').scrollIntoView({behavior:'smooth',block:'start'});toast('Falta só lançar: toque em “Lançar compra no estoque”.');pendingAiExtraction=null;};
 

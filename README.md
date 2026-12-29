@@ -1,4 +1,4 @@
-Versão do aplicativo: 1.6.2 | Endpoint hyper-processor: 0.7.6
+Versão do aplicativo: 1.6.3 | Endpoint hyper-processor: 0.7.6
 
 # Despensa — Controle inteligente de compras e estoque (MVP 0.4)
 
@@ -210,3 +210,9 @@ Painel mensal com seleção de competência e Kanban semanal de compras registra
 
 - `index.html` pede `styles.css`, `app.js` e o dicionário com `?v=versão`: **troque esse número a cada publicação**, senão o celular pode misturar arquivos novos e antigos.
 - “Falar ou digitar” não abre mais o teclado sozinho.
+
+
+## Versão 1.6.3 — tutorial
+
+- Seção **Tutorial** (menu Mais), com o vídeo e atalhos por etapa. O vídeo (2,5 MB) só baixa ao tocar.
+- Data futura ou de mais de um ano na nota pede confirmação.

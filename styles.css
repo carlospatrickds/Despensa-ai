@@ -269,7 +269,7 @@ hr{margin:24px 0;border:0;border-top:1px solid var(--line)}
 .list-remove{flex:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:var(--muted);font:400 24px/1 var(--body);cursor:pointer}.list-remove:hover{background:var(--bg);color:var(--bad)}
 .shopping-list #addMissing{margin-top:14px;text-align:left}.shopping-list #listDone{margin-top:22px}.shopping-list #listDone h3{margin:0}.shopping-list #listDone .muted{margin-top:12px}
 .restock-note{margin-top:6px}.silvinho-message .restock-note .text-btn{display:inline}
-body:is([data-page=silvinho],[data-page=lista],[data-page=notas],[data-page=settings]) .silvinho-fab,.menu-open .silvinho-fab{display:none}
+body:is([data-page=silvinho],[data-page=tutorial],[data-page=lista],[data-page=notas],[data-page=settings]) .silvinho-fab,.menu-open .silvinho-fab{display:none}
 .toast{position:fixed;right:24px;bottom:24px;z-index:60;max-width:min(420px,calc(100vw - 32px));padding:14px 18px;border-radius:10px;background:var(--ink);color:#fff;font-size:15px;opacity:0;visibility:hidden;transition:opacity .2s;pointer-events:none}
 .toast.with-action{display:flex;align-items:center;justify-content:space-between;gap:14px;pointer-events:none}.toast.with-action.show{pointer-events:auto}.toast button{flex:none;min-height:44px;margin:-8px -8px -8px 0;padding:0 12px;border:0;background:none;color:var(--yellow);font:700 15px var(--body);cursor:pointer}.shopping-list #listHelp{margin-bottom:16px}
 .toast.show{opacity:1;visibility:visible}
@@ -318,3 +318,8 @@ body:is([data-page=silvinho],[data-page=lista],[data-page=notas],[data-page=sett
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 @media(max-width:560px){.list-form{flex-wrap:wrap}.list-form input{order:-1;flex:1 0 100%}.list-form .primary{flex:1;min-height:50px}}
+.tutorial{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:28px;align-items:start}.tutorial video{display:block;width:100%;height:auto;max-height:calc(100dvh - var(--top) - 110px);border-radius:14px;background:#1e1d66;object-fit:contain;scroll-margin-top:calc(var(--top) + 14px)}
+.chapters{margin:10px 0 16px;padding:0;list-style:none}.chapters button{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:8px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:600 16px var(--body);text-align:left;cursor:pointer}.chapters button:hover span{color:var(--indigo)}
+.chapters time{flex:none;width:38px;color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}.chapters span{flex:1;min-width:0}.chapters em{flex:none;padding:1px 10px;border-radius:99px;background:var(--bg);color:var(--muted);font-size:13px;font-style:normal}.chapters em.uses{background:var(--yellow);color:var(--ink)}
+.date-doubt{display:block;margin-top:6px;color:var(--warn);font-size:14px;font-weight:600}.receipt-empty #openTutorial{margin-top:14px}
+@media(max-width:760px){.tutorial{grid-template-columns:minmax(0,1fr);gap:20px}}
