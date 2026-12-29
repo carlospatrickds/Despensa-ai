@@ -1,4 +1,4 @@
-// Lista de compras 1.0.0 — separa em itens uma fala sem vírgulas. Não lê nem grava dados da casa.
+// Lista de compras 1.0.1 — separa em itens uma fala sem vírgulas. Não lê nem grava dados da casa.
 // O app decide o que existe na base; aqui a IA só divide a frase.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -48,7 +48,7 @@ Deno.serve(async (req: Request) => {
 
     const ai = await fetch("https://api.openai.com/v1/responses", {
       method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "gpt-4o-mini", temperature: 0, instructions, input: texto, max_output_tokens: 1500, store: false, text: { format: { type: "json_schema", name: "lista", strict: true, schema } } }),
+      body: JSON.stringify({ model: "gpt-6-luna", reasoning: { effort: "none" }, instructions, input: texto, max_output_tokens: 1500, store: false, text: { format: { type: "json_schema", name: "lista", strict: true, schema } } }),
       signal: AbortSignal.timeout(12_000),
     });
     const result = await ai.json().catch(() => null);

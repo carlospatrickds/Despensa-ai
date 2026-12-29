@@ -1,4 +1,4 @@
-// Despensa-ai v1.5.0 — redesign: gastos em forma de cupom fiscal
+// Despensa-ai v1.5.1 — redesign: gastos em forma de cupom fiscal
 // Script clássico com defer: permite abrir por Live Server e também evita
 // o bloqueio de módulos ES quando o usuário abre index.html diretamente.
 window.addEventListener('error', (event) => {
@@ -792,9 +792,33 @@ function commandQuantity(p,item){
  return normalizedQuantity(p,item.qty,1,item.unit);
 }
 let speakReplies=false,pendingCard=null;
+// A voz padrão do aparelho costuma ser a mais robótica: escolhe a mais natural entre as instaladas.
+const VOICE_KEY='despensa_voz';
+function brazilianVoices(){
+ if(!('speechSynthesis' in window))return [];
+ const score=v=>(/natural|neural|premium/i.test(v.name)?8:0)+(/enhanced|aprimorad|siri/i.test(v.name)?6:0)+(/google/i.test(v.name)?4:0)+(/luciana|francisca|thalita|antonio|fernanda/i.test(v.name)?2:0)+(v.localService===false?1:0)-(/compact|espeak|eloquence|\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|vovó|vovô)\b/i.test(v.name)?8:0);
+ return speechSynthesis.getVoices().filter(v=>/^pt[-_]br/i.test(v.lang)).sort((a,b)=>score(b)-score(a));
+}
+function chosenVoice(){const list=brazilianVoices();let saved='';try{saved=localStorage.getItem(VOICE_KEY)||''}catch{}return list.find(v=>v.voiceURI===saved)||list[0]||null}
+// "3 un de SABONETE DOVE 90G" vira "3 unidades de sabonete dove 90 gramas".
+function speakable(text){
+ const units={un:['unidade','unidades'],kg:['quilo','quilos'],g:['grama','gramas'],l:['litro','litros'],ml:['mililitro','mililitros']};
+ return String(text).replace(/[*#_`]/g,'').replace(/^- /gm,'').replace(/(\p{L})\.(?=\p{L})/gu,'$1 ').replace(/(\d+(?:[.,]\d+)?)\s*(un|kg|ml|g|l)\b/gi,(all,n,u)=>`${n} ${units[u.toLowerCase()][Number(n.replace(/\./g,'').replace(',','.'))<2?0:1]}`).replace(/(?<!\p{L})\p{Lu}{3,}(?!\p{L})/gu,w=>w.toLocaleLowerCase('pt-BR')).replace(/\n+/g,'. ').replace(/([.!?])\s*\./g,'$1').slice(0,400);
+}
+function sayAloud(text){
+ speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(speakable(text)),voice=chosenVoice();
+ u.lang='pt-BR';if(voice)u.voice=voice;speechSynthesis.speak(u);
+}
+function renderVoices(){
+ const list=brazilianVoices(),s=$('#voiceSelect'),now=chosenVoice();s.innerHTML=list.length?list.map((v,i)=>`<option value="${esc(v.voiceURI)}">${esc(v.name)}${i?'':' (recomendada)'}</option>`).join(''):'<option value="">Voz padrão do aparelho</option>';
+ s.disabled=!list.length;if(now)s.value=now.voiceURI;$('#voiceHint').textContent=list.length>1?'Ouça e escolha a que soar melhor. Vale só neste aparelho.':'Este aparelho só oferece esta voz em português do Brasil. Se instalar outra nas configurações de voz do sistema, ela aparece aqui.';
+}
+$('#voiceSelect').onchange=e=>{try{localStorage.setItem(VOICE_KEY,e.target.value)}catch{}};
+$('#tryVoice').onclick=()=>{if(!('speechSynthesis' in window))return toast('Este navegador não fala.');try{sayAloud('Oi, eu sou o Silvinho. Coloquei na lista: arroz, feijão e 2 L de leite.')}catch(err){toast('Não consegui falar: '+err.message)}};
+if('speechSynthesis' in window)speechSynthesis.addEventListener?.('voiceschanged',renderVoices);
 function speak(text){
  if(!speakReplies||!('speechSynthesis' in window))return;
- try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(text).replace(/[*#_`]/g,'').replace(/^- /gm,'').replace(/\n+/g,'. ').slice(0,400));u.lang='pt-BR';speechSynthesis.speak(u)}catch(err){console.warn(err)}
+ try{sayAloud(text)}catch(err){console.warn(err)}
 }
 function silvinhoSays(text){const el=appendSilvinhoMessage('assistant',text);speak(text);return el}
 async function insertStockOut(p,quantity,type,note){
@@ -1170,7 +1194,7 @@ function updateAuthNotice(){
 }
 $('#authNotice').onclick=()=>page('settings');
 function updateConnection(){$('#connection').textContent=cloudReady?'Sincronizado':'Fora da nuvem';$('#connection').classList.toggle('off',!cloudReady);updateAuthNotice();if(db.settings.url){$('#sbUrl').value=db.settings.url;$('#sbKey').value=db.settings.key||'';$('#aiEndpoint').value=db.settings.aiEndpoint||`${db.settings.url}/functions/v1/hyper-processor`}}
-render();
+render();renderVoices();
 initSupabase().finally(()=>{authChecked=true;updateConnection()});
 
 // Service worker desativado nesta versão para impedir cache de arquivos antigos durante a configuração.

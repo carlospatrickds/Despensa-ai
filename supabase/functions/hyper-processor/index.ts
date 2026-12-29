@@ -2,15 +2,14 @@
 // Contract: POST JSON { arquivo_base64, tipo_mime, nome_arquivo }
 // Returns the frontend contract. Never writes to the database.
 
-// PDFs seguem no modelo já testado. Fotos usam um modelo que recebe a imagem no tamanho original;
-// se ele não estiver disponível na conta, a função cai para o seguinte da lista.
-const PDF_MODEL = "gpt-4o-mini";
+// Fotos e PDFs usam o mesmo modelo. Se uma opção for recusada, a função tenta a seguinte da lista.
+// O gpt-4o-mini fica só como reserva dos PDFs: a OpenAI o desliga em 14/01/2027.
+const MODEL = Deno.env.get("OPENAI_PHOTO_MODEL") || "gpt-6-luna";
 type Attempt = { model: string; detail?: "original" | "high"; effort?: string };
-const PDF_ATTEMPTS: Attempt[] = [{ model: PDF_MODEL }];
+const PDF_ATTEMPTS: Attempt[] = [{ model: MODEL, effort: "low" }, { model: "gpt-4o-mini" }];
 const PHOTO_ATTEMPTS: Attempt[] = [
-  { model: Deno.env.get("OPENAI_PHOTO_MODEL") || "gpt-6-luna", detail: "original", effort: "low" },
-  { model: Deno.env.get("OPENAI_PHOTO_MODEL") || "gpt-6-luna", detail: "high", effort: "low" },
-  { model: PDF_MODEL, detail: "high" },
+  { model: MODEL, detail: "original", effort: "low" },
+  { model: MODEL, detail: "high", effort: "low" },
 ];
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
 const TOTAL_TIMEOUT_MS = 80_000;

@@ -1,4 +1,4 @@
-Versão do aplicativo: 1.5.0 | Endpoint hyper-processor: 0.7.6
+Versão do aplicativo: 1.5.1 | Endpoint hyper-processor: 0.7.6
 
 # Despensa — Controle inteligente de compras e estoque (MVP 0.4)
 
@@ -183,3 +183,9 @@ Painel mensal com seleção de competência e Kanban semanal de compras registra
 - O Silvinho também entende “comprar arroz e leite”, “tirar leite da lista” e “o que preciso comprar?”.
 - Ao lançar uma nota, os produtos comprados saem da lista. Nota com data anterior ao pedido não mexe nele.
 - **Exige** `supabase/migration_lista_compras_v1_5_0.sql`. A função `lista-compras` (usa `OPENAI_API_KEY`) separa falas sem vírgulas; sem ela, o app separa sozinho.
+
+
+## Versão 1.5.1 — voz e modelos
+
+- O Silvinho usa a voz em português mais natural instalada no aparelho. Em **Conta → Voz do Silvinho** dá para ouvir e trocar.
+- `gpt-4o-mini` (desligado pela OpenAI em 14/01/2027) trocado por `gpt-6-luna` nas três funções. Ele fica só como reserva na leitura de PDF.

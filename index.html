@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="application-version" content="1.5.0">
+<meta name="application-version" content="1.5.1">
 <meta name="theme-color" content="#2b2a8c"><meta name="description" content="Controle inteligente de compras, estoque e consumo doméstico">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="assets/icone.svg" type="image/svg+xml"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:wght@400;500;600;700&display=swap"><link rel="stylesheet" href="styles.css">
 <title>Despensa — Compras & Estoque</title>
@@ -190,11 +190,12 @@
   </div>
   <div id="sessionInfo" class="feedback"></div>
  </article>
+ <article class="panel"><h2>Voz do Silvinho</h2><div class="form-grid"><label>Voz<select id="voiceSelect"></select></label><div class="form-actions"><button type="button" class="secondary" id="tryVoice">Ouvir</button></div></div><p class="muted" id="voiceHint"></p></article>
  <article class="panel"><h2>Conexão com o Supabase</h2><p class="muted">Informe a URL do projeto e a chave pública (anon/publishable). Nunca coloque aqui a chave service_role.</p><form id="settingsForm" class="form-grid"><label>URL do projeto<input id="sbUrl" type="url" placeholder="https://seuprojeto.supabase.co"></label><label>Chave pública<input id="sbKey" type="password" placeholder="Chave anon / publishable"></label><label>Endpoint da IA<input id="aiEndpoint" type="url" placeholder="Automático: /functions/v1/hyper-processor"></label><div class="form-actions"><button class="primary">Salvar configurações</button><button class="secondary" type="button" id="testCloud">Testar conexão</button></div></form><div id="settingsFeedback" class="feedback"></div></article>
  <article class="panel"><h2>Segurança e privacidade</h2><ul class="security-list"><li>Chaves secretas de IA devem ficar em função de servidor, nunca no navegador.</li><li>Use políticas RLS no Supabase para separar os dados de cada residência.</li><li>O documento original deve ser preservado para conferência.</li><li>A IA deve sugerir itens; o usuário confirma antes de lançar no estoque.</li></ul></article>
  <article class="panel"><h2>Dados deste dispositivo</h2><p class="muted">A versão inicial mantém uma cópia local para testes. Exporte seus dados antes de limpar o navegador.</p><button class="danger-outline" id="clearData">Apagar dados locais</button></article>
 </section>
-<footer>Despensa v1.5.0</footer>
+<footer>Despensa v1.5.1</footer>
 </main></div>
 <button type="button" class="silvinho-fab" id="silvinhoFab" aria-label="Falar com o Silvinho"><img src="assets/silvinho.webp" alt=""><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></button>
 <dialog class="product-editor" id="productEditor" aria-labelledby="editTitle"><form id="productEditorForm" class="form-grid">
