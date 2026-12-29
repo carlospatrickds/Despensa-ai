@@ -1,4 +1,4 @@
-// Despensa-ai v1.0.1 — redesign: gastos em forma de cupom fiscal
+// Despensa-ai v1.1.0 — redesign: gastos em forma de cupom fiscal
 // Script clássico com defer: permite abrir por Live Server e também evita
 // o bloqueio de módulos ES quando o usuário abre index.html diretamente.
 window.addEventListener('error', (event) => {
@@ -83,7 +83,7 @@ function initDictionaryForm(){
 initDictionaryForm();
 function addMovement(pid,delta,type,date,note,price=0,market=''){db.movements.unshift({id:id(),product_id:pid,delta,type,date:date||today(),note:note||'',price,market})}
 function closeMobileMenu(){const sidebar=$('#sidebar'),toggle=$('#mobileMenuToggle');document.body.classList.remove('menu-open');sidebar?.classList.remove('mobile-open');toggle?.setAttribute('aria-expanded','false');toggle?.setAttribute('aria-label','Abrir menu de navegação');}
-function page(name){$$('.page').forEach(x=>x.classList.toggle('active',x.id==='page-'+name));$$('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.page===name));closeMobileMenu();document.body.dataset.page=name;if(name==='settings')$('#settingsBtn').blur();window.scrollTo(0,0);render()}
+function page(name){$$('.page').forEach(x=>x.classList.toggle('active',x.id==='page-'+name));$$('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.page===name));closeMobileMenu();document.body.dataset.page=name;if(name!=='silvinho'){recognition?.abort();window.speechSynthesis?.cancel()}if(name==='settings')$('#settingsBtn').blur();window.scrollTo(0,0);render()}
 $$('.nav-item').forEach(b=>b.onclick=()=>page(b.dataset.page));
 $('#mobileMenuToggle')?.addEventListener('click',()=>{const sidebar=$('#sidebar'),toggle=$('#mobileMenuToggle'),open=!sidebar.classList.contains('mobile-open');sidebar.classList.toggle('mobile-open',open);document.body.classList.toggle('menu-open',open);toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Fechar menu de navegação':'Abrir menu de navegação');});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMobileMenu();});
@@ -582,14 +582,142 @@ function silvinhoMarkdownToHtml(markdown){
  return out.join('');
 }
 function appendSilvinhoMessage(role,text){const box=$('#silvinhoMessages');const welcome=box.querySelector('.silvinho-welcome');if(welcome)welcome.remove();const el=document.createElement('div');el.className='silvinho-message '+role;if(role==='assistant')el.innerHTML=silvinhoMarkdownToHtml(text);else el.textContent=text;box.append(el);box.scrollTop=box.scrollHeight;return el;}
+// ===== Silvinho: comandos de estoque e voz =====
+// O comando é entendido aqui no app; nada é gravado sem o toque em "Tirar".
+const plainText=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const wordStems=v=>plainText(v).replace(/[^a-z0-9]+/g,' ').trim().split(' ').filter(Boolean).map(w=>w.replace(/(oes|aes)$/,'ao').replace(/([rz])es$/,'$1').replace(/s$/,''));
+const SPOKEN_NUMBERS={um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,quinze:15,vinte:20,trinta:30,meio:.5,meia:.5};
+const SPOKEN_UNITS={g:'g',grama:'g',gramas:'g',kg:'kg',quilo:'kg',quilos:'kg',kilo:'kg',kilos:'kg',l:'L',litro:'L',litros:'L',ml:'ml',mililitro:'ml',mililitros:'ml'};
+const PACK_WORDS='unidades?|un|pacotes?|caixas?|garrafas?|latas?|potes?|frascos?|barras?|rolos?|sacos?|vidros?|bandejas?|embalagens?';
+const REMOVE_VERBS=/\b(remov\w*|tir(?:a|e|ar|ei|ou|amos)|retir\w*|us(?:a|e|ar|ei|ou|amos)|consum(?:i|ir|iu|imos|a)|(?:dar?|de|dei) baixa|baixar?|joguei fora|jogar fora|estrag(?:ou|aram)|venceu|venceram|acab(?:ou|aram|ei|amos))\b/;
+// Retorna null quando a frase não é um pedido de saída.
+function parseStockCommand(text){
+ let t=' '+plainText(text).replace(/(\d)[.,](\d)/g,'$1.$2').replace(/[!?;:"“”]/g,' ').replace(/\s+/g,' ').trim()+' ';
+ if(/\?/.test(text)||/\b(quanto|quantos|quantas|qual|quais|que|quando|como|onde|receita)\b/.test(t))return null;
+ const verb=t.match(REMOVE_VERBS);if(!verb)return null;
+ const loss=/joguei|jogar fora|estrag|venc/.test(verb[0]),finished=/^acab/.test(verb[0]);
+ t=t.replace(verb[0],' ').replace(/\b(silvinho|por favor|pode|poderia|voce|eu|nos|quero|queria|preciso|agora|hoje|fora|em|com|(?:d|n)?[oa] (?:meu |nosso |minha |nossa )?(?:estoque|despensa|armario|casa))\b/g,' ').replace(/\s+/g,' ').trim();
+ // "um litro e meio", "2 quilos e meio"
+ t=t.replace(/\b(\d+|[a-z]+) (litros?|quilos?|kilos?|kg) e mei[oa]\b/g,(all,n,u)=>{const v=Number(n)||SPOKEN_NUMBERS[n];return v?`${v+.5} ${u}`:all});
+ const number='\\d+(?:\\.\\d+)?|(?:'+Object.keys(SPOKEN_NUMBERS).sort((a,b)=>b.length-a.length).join('|')+')\\b';
+ const parts=t.split(new RegExp(`\\s*,\\s*(?:e\\s+)?|\\s+(?:e|mais)\\s+(?=(?:${number}|o|a|os|as|todos?|todas?)\\s)`)).filter(Boolean);
+ return parts.map(part=>{
+  let p=part.replace(/^(de|do|da|dos|das)\s+/,'').trim(),all=finished,qty=null,unit=null,m;
+  if(m=p.match(/^(tod[oa]s?(?: [oa]s?)?|o resto d[eoa]s?)\s+/)){all=true;p=p.slice(m[0].length)}
+  p=p.replace(/^[oa]s?\s+/,'');
+  if(m=p.match(new RegExp(`^(${number})\\s*(?=[a-z])`))){qty=Number(m[1])||SPOKEN_NUMBERS[m[1]];p=p.slice(m[0].length).trim();all=false}
+  if(m=p.match(/^(duzias?)\s+(de\s+)?/)){qty=(qty||1)*12;p=p.slice(m[0].length)}
+  if(m=p.match(/^([a-z]+)\s+(?:de|do|da)\s+/)){if(SPOKEN_UNITS[m[1]]){unit=SPOKEN_UNITS[m[1]];p=p.slice(m[0].length)}}
+  if(!unit)p=p.replace(new RegExp(`^(${PACK_WORDS})\\s+(?:de|do|da)\\s+`),'');
+  p=p.replace(/[.\s]+$/,'').replace(/^(de|do|da|dos|das)\s+/,'').trim();
+  return {name:p,qty:qty??1,unit,all,loss};
+ }).filter(x=>x.name);
+}
+// Do mais exato ao mais amplo: nome, abreviação do cupom, tipo do produto.
+function findStockProducts(name){
+ const keys=wordStems(name).filter(k=>!['de','do','da','em','com','o','a'].includes(k));if(!keys.length)return [];
+ const list=activeProducts(),abbreviations=[['lv','lava'],['sab','sabao'],['refrig','refrigerante'],['desinf','desinfetante'],['amac','amaciante']];
+ const tests=[
+  p=>{const w=new Set(wordStems(cleanProductName(p.name)));return keys.every(k=>w.has(k))},
+  p=>{const w=wordStems(cleanProductName(p.name));return keys.every(k=>w.some(x=>x===k||(x.length>=4&&k.startsWith(x))||abbreviations.some(([a,b])=>x===a&&k===b)))},
+  p=>{const w=new Set(wordStems(p.subcategory));return keys.every(k=>w.has(k))},
+  p=>{const hit=dictionarySuggest(name);return !!hit&&p.subcategory===hit.subcategory.name&&p.category===hit.category.name},
+ ];
+ for(const test of tests){const found=list.filter(test);if(found.length){const have=found.filter(p=>productBalance(p.id)>1e-9);return have.length?have:found}}
+ return [];
+}
+function commandQuantity(p,item){
+ const balance=productBalance(p.id);if(item.all)return balance;
+ if(!item.unit)return p.unit==='un'?item.qty:normalizedQuantity(p,item.qty,num(p.pack_size)||1,p.pack_unit);
+ if(p.unit==='un'){const size=parseSize(p.name),want={g:['kg',.001],kg:['kg',1],ml:['L',.001],L:['L',1]}[item.unit];return size?.[want[0]]?item.qty*want[1]/size[want[0]]:null}
+ return normalizedQuantity(p,item.qty,1,item.unit);
+}
+const qtyText=(q,unit)=>`${Number(q.toFixed(3)).toLocaleString('pt-BR')} ${unit}`;
+let speakReplies=false,pendingCard=null;
+function speak(text){
+ if(!speakReplies||!('speechSynthesis' in window))return;
+ try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(text).replace(/[*#_`]/g,'').replace(/^- /gm,'').replace(/\n+/g,'. ').slice(0,400));u.lang='pt-BR';speechSynthesis.speak(u)}catch(err){console.warn(err)}
+}
+function silvinhoSays(text){const el=appendSilvinhoMessage('assistant',text);speak(text);return el}
+async function insertStockOut(p,quantity,type,note){
+ const row={household_id:activeHousehold,product_id:p.id,movement_type:type,quantity_delta:quantity,unit:p.unit,note,moved_at:today()};
+ const {error}=await supabaseClient.from('stock_movements').insert(row);if(error)throw error;
+}
+async function runStockCommand(items){
+ if(!cloudReady||!supabaseClient||!activeHousehold)return silvinhoSays('Entre na sua conta para eu mexer no estoque.');
+ for(const item of items)await proposeStockOut(item);
+}
+function proposeStockOut(item,chosen){
+ const found=chosen?[chosen]:findStockProducts(item.name);
+ if(!found.length)return silvinhoSays(`Não encontrei “${item.name}” nos seus produtos. Tente o nome que aparece na Despensa.`);
+ if(found.length>1){
+  const el=silvinhoSays(`Qual ${item.name}?`),box=document.createElement('div');box.className='silvinho-choices';
+  found.slice(0,8).forEach(p=>{const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=`${cleanProductName(p.name)} (${qtyText(productBalance(p.id),p.unit)})`;b.onclick=()=>{box.remove();proposeStockOut(item,p)};box.append(b)});
+  el.append(box);scrollSilvinho();return;
+ }
+ const p=found[0],name=cleanProductName(p.name),balance=productBalance(p.id);let q=commandQuantity(p,item);
+ if(balance<=1e-9)return silvinhoSays(`${name} já está zerado no estoque.`);
+ if(q===null||!(q>0))return silvinhoSays(`${name} é controlado em ${p.unit}. Diga a quantidade em ${p.unit==='un'?'unidades':p.unit}.`);
+ const short=q>balance+1e-9;if(short)q=balance;q=Number(q.toFixed(4));
+ const left=Math.max(0,balance-q),el=silvinhoSays(short?`Só tem ${qtyText(balance,p.unit)} de ${name}. Tiro tudo?`:`Tirar ${qtyText(q,p.unit)} de ${name}?`);
+ const card=document.createElement('div');card.className='silvinho-confirm';
+ card.innerHTML=`<p>Estoque: <b>${qtyText(balance,p.unit)}</b> agora, <b>${left<=1e-9?'zerado':qtyText(left,p.unit)}</b> depois.</p><div><button type="button" class="primary">Tirar</button><button type="button" class="secondary">Cancelar</button></div>`;
+ const [yes,no]=card.querySelectorAll('button');
+ const close=()=>{card.remove();if(pendingCard?.card===card)pendingCard=null};
+ no.onclick=()=>{close();silvinhoSays('Tudo bem, não tirei nada.')};
+ yes.onclick=async()=>{
+  if(yes.disabled)return;yes.disabled=no.disabled=true;
+  try{
+   await loadCloudData();if(!cloudReady)throw new Error('sem conexão com a nuvem');
+   if(q>productBalance(p.id)+1e-9){close();return silvinhoSays(`O estoque de ${name} mudou. Agora tem ${qtyText(productBalance(p.id),p.unit)}. Peça de novo.`)}
+   await insertStockOut(p,-q,item.loss?'loss':'consumption','Pelo Silvinho');close();await loadCloudData();
+   const done=silvinhoSays(`Pronto, tirei ${qtyText(q,p.unit)} de ${name}. ${productBalance(p.id)<=1e-9?'Acabou.':`Restam ${qtyText(productBalance(p.id),p.unit)}.`}`);
+   const undo=document.createElement('button');undo.type='button';undo.className='text-btn';undo.textContent='Desfazer';done.append(undo);
+   undo.onclick=async()=>{if(undo.disabled)return;undo.disabled=true;try{await insertStockOut(p,q,'adjustment','Desfeito pelo Silvinho');undo.remove();await loadCloudData();silvinhoSays(`Desfeito. ${name} voltou para ${qtyText(productBalance(p.id),p.unit)}.`)}catch(err){undo.disabled=false;silvinhoSays('Não consegui desfazer: '+err.message)}};
+   scrollSilvinho();
+  }catch(err){console.error(err);yes.disabled=no.disabled=false;silvinhoSays('Não consegui tirar do estoque: '+err.message)}
+ };
+ el.append(card);pendingCard={card,yes,no};scrollSilvinho();
+}
+function scrollSilvinho(){const box=$('#silvinhoMessages');box.scrollTop=box.scrollHeight;box.lastElementChild?.scrollIntoView({block:'nearest'})}
+// Entrada única para texto e voz.
+async function handleSilvinho(text){
+ appendSilvinhoMessage('user',text);const t=plainText(text).replace(/[^a-z ]/g,'').trim();
+ if(pendingCard&&/^(sim|isso|pode|pode tirar|confirma|confirmar|tira|tirar|ok|certo)$/.test(t))return pendingCard.yes.click();
+ if(pendingCard&&/^(nao|cancela|cancelar|deixa|nada)$/.test(t))return pendingCard.no.click();
+ if(/\b(adicion\w*|acrescent\w*|coloc\w*|bot(a|e|ar|ei))\b/.test(t)&&/\b(estoque|despensa)\b/.test(t))return silvinhoSays('Por enquanto eu só tiro do estoque. Para acrescentar, leia a nota da compra ou use Consumo, em “Ajuste: acrescentar”.');
+ const command=parseStockCommand(text);
+ if(command?.length)return runStockCommand(command);
+ if(command)return silvinhoSays('O que você quer tirar? Diga, por exemplo: “tirar 1 sabonete”.');
+ await askSilvinho(text);scrollSilvinho();
+}
+const SpeechEngine=window.SpeechRecognition||window.webkitSpeechRecognition;let recognition=null;
+function setListening(on){const b=$('#silvinhoMic');b.classList.toggle('listening',on);b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',on?'Parar de ouvir':'Falar com o Silvinho');$('#silvinhoQuestion').placeholder=on?'Pode falar...':'Escreva aqui'}
+function toggleListening(){
+ if(recognition){recognition.stop();return}
+ if(!SpeechEngine){$('#silvinhoQuestion').focus();return toast('Este navegador não ouve a voz. Use o microfone do teclado para ditar.')}
+ window.speechSynthesis?.cancel();const rec=new SpeechEngine();let heard='',failed='';recognition=rec;
+ rec.lang='pt-BR';rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+ rec.onresult=e=>{heard=[...e.results].map(x=>x[0].transcript).join(' ').trim();$('#silvinhoQuestion').value=heard};
+ rec.onerror=e=>{failed=e.error};
+ rec.onend=()=>{
+  recognition=null;setListening(false);$('#silvinhoQuestion').value='';
+  if(heard){speakReplies=true;handleSilvinho(heard);return}
+  if(failed==='aborted')return;
+  toast(failed==='not-allowed'||failed==='service-not-allowed'?'O microfone está bloqueado. Libere nas permissões do site e toque de novo.':failed==='network'?'Sem conexão para entender a voz. Tente de novo ou escreva.':'Não ouvi nada. Toque no microfone e fale de novo.');
+ };
+ try{rec.start();setListening(true)}catch(err){recognition=null;setListening(false);toast('Não consegui abrir o microfone: '+err.message)}
+}
+$('#silvinhoMic').onclick=toggleListening;
+$('#silvinhoFab').onclick=()=>{page('silvinho');if(SpeechEngine)toggleListening();else $('#silvinhoQuestion').focus()};
 async function askSilvinho(question){
  if(!supabaseClient||!cloudReady||!activeHousehold){appendSilvinhoMessage('assistant','Para consultar seus registros, conecte-se ao Supabase, entre na sua conta e confirme a residência.');return;}
  const {data:{session}}=await supabaseClient.auth.getSession();if(!session?.access_token){appendSilvinhoMessage('assistant','Sua sessão expirou. Entre novamente nas Configurações.');return;}
  const url=(db.settings.url||'').replace(/\/$/,'')+'/functions/v1/silvinho-assistant';
  const loading=appendSilvinhoMessage('assistant','Consultando seus registros...');
- try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','apikey':db.settings.key,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({question})});const payload=await r.json().catch(()=>({}));if(!r.ok)throw new Error(payload.error||payload.message||('Falha HTTP '+r.status));const answer=payload.answer||'Não foi possível produzir uma resposta com os dados disponíveis.';const sources=Array.isArray(payload.sources)&&payload.sources.length?'\n\n**Base consultada:** '+payload.sources.join(', '):'';loading.innerHTML=silvinhoMarkdownToHtml(answer+sources);}catch(err){loading.textContent='Não consegui consultar os registros: '+err.message+'\nVerifique se a migração e a Edge Function do Silvinho foram instaladas.';}
+ try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','apikey':db.settings.key,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({question})});const payload=await r.json().catch(()=>({}));if(!r.ok)throw new Error(payload.error||payload.message||('Falha HTTP '+r.status));const answer=payload.answer||'Não foi possível produzir uma resposta com os dados disponíveis.';loading.innerHTML=silvinhoMarkdownToHtml(answer);speak(answer);}catch(err){loading.textContent='Não consegui consultar os registros: '+err.message+'';}
 }
-$('#silvinhoForm')?.addEventListener('submit',async e=>{e.preventDefault();const input=$('#silvinhoQuestion'),q=input.value.trim();if(!q)return;appendSilvinhoMessage('user',q);input.value='';$('#silvinhoSend').disabled=true;try{await askSilvinho(q)}finally{$('#silvinhoSend').disabled=false;input.focus()}});
+$('#silvinhoForm')?.addEventListener('submit',async e=>{e.preventDefault();const input=$('#silvinhoQuestion'),q=input.value.trim();if(!q)return;if(recognition){recognition.abort()}speakReplies=false;input.value='';$('#silvinhoSend').disabled=true;try{await handleSilvinho(q)}finally{$('#silvinhoSend').disabled=false}});
 $$('[data-silvinho-prompt]').forEach(b=>b.addEventListener('click',()=>{$('#silvinhoQuestion').value=b.dataset.silvinhoPrompt;$('#silvinhoForm').requestSubmit()}));
 
 $('#settingsForm').onsubmit=e=>{e.preventDefault();db.settings=withDefaultSettings({url:$('#sbUrl').value.trim().replace(/\/$/,''),key:$('#sbKey').value.trim(),aiEndpoint:$('#aiEndpoint').value.trim()});save();$('#settingsFeedback').textContent='Configurações salvas neste navegador. A autenticação ficará disponível após validar a conexão.';initSupabase();toast('Configurações salvas.');};

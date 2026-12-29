@@ -131,6 +131,23 @@ Deno.serve(async (req: Request) => {
       return reply({ sucesso: false, erro: "Sessão inválida ou expirada. Entre novamente." }, 401, "auth_rejected");
     }
 
+    // Só quem pertence a uma residência usa a IA. A consulta vai com o token da pessoa, então a RLS decide o que ela vê.
+    stage = "membership";
+    const userId = (await authRes.json().catch(() => null))?.id;
+    const memberRes = userId ? await fetch(`${supabaseUrl}/rest/v1/household_members?select=household_id&user_id=eq.${encodeURIComponent(userId)}&limit=1`, {
+      headers: { apikey: publicKey, Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(10_000),
+    }) : null;
+    if (!memberRes?.ok) {
+      log("membership_error", { status: memberRes?.status ?? null });
+      return reply({ sucesso: false, erro: "Não foi possível confirmar sua residência. Tente novamente." }, 503, "membership_error");
+    }
+    const members = await memberRes.json().catch(() => []);
+    if (!Array.isArray(members) || !members.length) {
+      log("membership_rejected");
+      return reply({ sucesso: false, erro: "Sua conta não está ligada a uma residência." }, 403, "membership_rejected");
+    }
+
     stage = "parse_request";
     if (!(req.headers.get("content-type") || "").toLowerCase().includes("application/json"))
       return reply({ sucesso: false, erro: "O envio deve utilizar application/json." }, 415, stage);

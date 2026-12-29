@@ -1,4 +1,4 @@
-Versão do aplicativo: 1.0.1 | Endpoint hyper-processor: 0.7.6
+Versão do aplicativo: 1.1.0 | Endpoint hyper-processor: 0.7.6
 
 # Despensa — Controle inteligente de compras e estoque (MVP 0.4)
 
@@ -138,3 +138,13 @@ Painel mensal com seleção de competência e Kanban semanal de compras registra
 
 - A URL e a chave publicável já vêm no app: em um aparelho novo, basta entrar com e-mail e senha.
 - Mantenha o cadastro de novos usuários desativado no Supabase, porque a leitura por IA aceita qualquer usuário autenticado.
+
+
+## Versão 1.1.0 — Silvinho com estoque e voz
+
+- Botão do Silvinho em quase todas as telas: toque, fale e confirme. Ex.: “tirar 1 sabonete”, “usei 2 detergentes”, “acabou o leite”.
+- Nenhuma saída é gravada sem confirmação, e há **Desfazer**. A gravação é feita pelo app; a função `silvinho-assistant` continua somente leitura.
+- Responde sobre estoque, meses pelo nome, períodos e quantidades em litros e quilos. Totais são calculados sem IA.
+- `hyper-processor` passa a exigir vínculo com uma residência.
+- A voz usa o reconhecimento do navegador (Chrome no Android). Sem suporte, use o microfone do teclado.
+- Publique as funções `silvinho-assistant` e `hyper-processor`. Não exige migração.
