@@ -1,4 +1,4 @@
-Versão do aplicativo: 1.6.0 | Endpoint hyper-processor: 0.7.6
+Versão do aplicativo: 1.6.1 | Endpoint hyper-processor: 0.7.6
 
 # Despensa — Controle inteligente de compras e estoque (MVP 0.4)
 
@@ -198,3 +198,8 @@ Painel mensal com seleção de competência e Kanban semanal de compras registra
 - Usa a função `lista-compras` 1.1.0 (`modo: "compra"`). Sem migração.
 - Escolha de segmento por busca: digitar “do” mostra Doces; palavras como “churros” ou “detergente” levam ao segmento certo. Dicionário ampliado.
 - Lista: estimativa pelo último preço pago em cada item, com total. Itens sem compra anterior ficam fora e isso é avisado.
+
+
+## Versão 1.6.1 — gravação contínua
+
+- Na lista e na compra ditada, o microfone segue ouvindo entre pausas até o segundo toque (ou 2 minutos de silêncio). O Silvinho continua com uma fala por vez.
