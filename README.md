@@ -1,4 +1,4 @@
-Versão do aplicativo: 0.9.5 | Endpoint hyper-processor: 0.7.6
+Versão do aplicativo: 0.9.6 | Endpoint hyper-processor: 0.7.6
 
 # Despensa — Controle inteligente de compras e estoque (MVP 0.4)
 
@@ -110,4 +110,16 @@ Painel mensal com seleção de competência e Kanban semanal de compras registra
 - Um único botão grava a compra: **Lançar compra no estoque**.
 - A categoria do produto novo é sugerida pelo dicionário; sem correspondência, fica em Outros.
 - Toque duplo não cadastra o mesmo produto duas vezes.
+- Não exige migração no Supabase.
+
+
+## Versão 0.9.6 — gastos do mês
+
+**Foco do app:** mostrar quanto se gastou por mês em cada segmento e quanto se comprou de cada item, lendo a nota fiscal em vez de digitar. O estoque é secundário.
+
+- Tela inicial com total do mês, gasto por segmento e por item, com quantidade (ex.: Leites, 15 L · 15 un, R$ 50,00).
+- Período por mês, 3 meses, ano ou datas livres, com comparação ao período anterior e resumo mês a mês.
+- Peso e volume vêm do tamanho impresso no nome do produto (500ML, 5L, 600GR) quando a compra é por unidade.
+- Leitura da nota em lista, com **Aceitar todos**; só itens com pendência pedem revisão individual.
+- Painel **Definir segmentos** em Produtos, com sugestão pelo nome.
 - Não exige migração no Supabase.

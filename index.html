@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="application-version" content="0.9.5">
+<meta name="application-version" content="0.9.6">
 <meta name="theme-color" content="#3730A3"><meta name="description" content="Controle inteligente de compras, estoque e consumo doméstico">
 <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css">
 <title>Despensa — Compras & Estoque</title>
@@ -16,7 +16,7 @@
 <div class="shell">
 <aside class="sidebar" id="sidebar">
   <nav id="nav">
-    <button class="nav-item active" data-page="dashboard" aria-label="Resumo doméstico" data-tooltip="Resumo doméstico">▦ <span>Visão geral</span></button>
+    <button class="nav-item active" data-page="dashboard" aria-label="Gastos" data-tooltip="Gastos">▦ <span>Gastos</span></button>
     <button class="nav-item" data-page="painel-compras" aria-label="Painel mensal de compras" data-tooltip="Painel mensal de compras">▦ <span>Painel de compras</span></button>
     <button class="nav-item" data-page="notas" aria-label="Entrada de dados: notas e compras" data-tooltip="Entrada de dados — notas e compras">▤ <span>Notas e compras</span></button>
     <button class="nav-item" data-page="estoque" aria-label="Posição atual: estoque" data-tooltip="Posição atual — estoque">▣ <span>Estoque</span></button>
@@ -29,19 +29,17 @@
 </aside>
 <main class="main">
 <section class="page active" id="page-dashboard">
-  <div class="page-head"><div><p class="eyebrow">RESUMO DOMÉSTICO</p><h1>Visão geral</h1><p class="muted">Acompanhe compras, estoque e consumo em um só lugar.</p></div><button class="primary" data-go="notas">＋ Registrar compra</button></div>
-  <div class="toolbar month-toolbar"><label>Competência do resumo<input type="month" id="dashboardMonth"></label><span id="monthContext" class="muted"></span></div>
-  <div class="metrics">
-    <article class="metric"><span>Compras no mês</span><strong id="mPurchases">R$ 0,00</strong><small>Notas registradas neste mês</small></article>
-    <article class="metric"><span>Itens em estoque</span><strong id="mStock">0</strong><small>Produtos com saldo positivo</small></article>
-    <article class="metric"><span>Movimentações</span><strong id="mMoves">0</strong><small>Entradas, saídas e ajustes</small></article>
-    <article class="metric"><span>Reposição sugerida</span><strong id="mLow">0</strong><small>Abaixo do estoque mínimo</small></article>
-  </div>
-  <div class="dashboard-grid">
-    <article class="panel"><div class="panel-head"><div><h2>Despesas por segmento</h2><p class="muted">Compras registradas no mês</p></div></div><div id="categoryBars" class="bars empty">Registre uma compra para visualizar os dados.</div></article>
-    <article class="panel"><div class="panel-head"><div><h2>Estoque para atenção</h2><p class="muted">Produtos abaixo do mínimo</p></div><button class="text-btn" data-go="estoque">Ver estoque →</button></div><div id="lowList" class="simple-list empty">Nenhum produto cadastrado.</div></article>
-  </div>
-  <article class="panel"><div class="panel-head"><div><h2>Movimentações recentes</h2><p class="muted">Últimos registros do estoque</p></div><button class="text-btn" data-go="consumo">Ver histórico →</button></div><div id="recentMoves" class="table-wrap"></div></article>
+  <div class="page-head"><div><p class="eyebrow">GASTOS</p><h1>Onde foi o dinheiro</h1><p class="muted">Quanto você gastou e quanto comprou de cada coisa.</p></div><button class="primary" data-go="notas">＋ Ler nota fiscal</button></div>
+  <div class="seg-toggle period-toggle" role="group" aria-label="Período"><button type="button" data-period="month" aria-pressed="true">Mês</button><button type="button" data-period="quarter" aria-pressed="false">3 meses</button><button type="button" data-period="year" aria-pressed="false">Ano</button><button type="button" data-period="custom" aria-pressed="false">Datas</button></div>
+  <div class="month-nav" id="monthNav"><button type="button" class="icon-btn-plain" id="prevMonth" aria-label="Período anterior">‹</button><input type="month" id="dashboardMonth" aria-label="Mês"><button type="button" class="icon-btn-plain" id="nextMonth" aria-label="Próximo período">›</button></div>
+  <div class="month-nav date-range" id="dateRange" hidden><label>De<input type="date" id="rangeFrom"></label><label>Até<input type="date" id="rangeTo"></label></div>
+  <button type="button" class="classify-alert" id="openClassify" hidden></button>
+  <article class="panel spend-total"><span class="muted">Total em <span id="monthName"></span></span><strong id="mPurchases">R$ 0,00</strong><p id="monthContext" class="muted"></p>
+   <div class="spend-split"><div><small>Alimentação</small><b id="mFood">R$ 0,00</b></div><div><small>Limpeza e higiene</small><b id="mHome">R$ 0,00</b></div><div><small>Sem segmento</small><b id="mOther">R$ 0,00</b></div></div>
+  </article>
+  <article class="panel" id="monthlyPanel" hidden><h2>Mês a mês</h2><div id="monthlyBars" class="bars"></div></article>
+  <article class="panel"><div class="panel-head spend-head"><h2>O que você comprou</h2><div class="seg-toggle" role="group" aria-label="Agrupar por"><button type="button" data-spend-view="segment" aria-pressed="true">Por segmento</button><button type="button" data-spend-view="item" aria-pressed="false">Por item</button></div></div><div id="spendList"></div></article>
+  <article class="panel"><div class="panel-head"><div><h2>Falta na despensa</h2><p class="muted">Em estoque: <span id="mStock">0</span> · Em falta: <span id="mLow">0</span></p></div><button class="text-btn" data-go="estoque">Ver estoque →</button></div><div id="lowList" class="simple-list"></div></article>
 </section>
 
 <section class="page" id="page-painel-compras">
@@ -71,6 +69,8 @@
   </section>
   <section id="aiItemReview" class="ai-item-review" hidden>
    <div class="ai-progress"><strong id="aiProgress">Item 1 de 1</strong><span id="aiProgressBar"></span></div>
+   <div id="aiList" class="ai-list"></div>
+   <button class="primary ai-accept" type="button" id="acceptAllAi">Aceitar todos</button>
    <div id="aiItemCard"></div>
    <div class="ai-total-check" id="aiTotalCheck"></div>
   </section>
@@ -126,6 +126,7 @@
   <label>Código / EAN<input id="pBarcode" placeholder="Opcional"></label>
   <div class="form-actions"><button class="primary" type="submit">Salvar produto</button></div>
  </form></article>
+ <article class="panel" id="classifyPanel" hidden><h2>Definir segmentos</h2><p class="muted">O segmento decide onde o gasto aparece. As sugestões vêm do nome do produto; confira antes de salvar.</p><div id="classifyList" class="classify-list"></div><button type="button" class="primary" id="saveClassify">Salvar segmentos</button></article>
  <article class="panel"><div class="panel-head"><div><h2>Produtos cadastrados</h2><p class="muted">Unificar transfere referências de compras e movimentações para o cadastro escolhido. Arquivar preserva o histórico.</p></div><span id="productCount" class="muted"></span></div><div id="productList" class="product-manager-list"></div></article>
 </section>
 
@@ -160,7 +161,7 @@
  <article class="panel"><h2>Segurança e privacidade</h2><ul class="security-list"><li>Chaves secretas de IA devem ficar em função de servidor, nunca no navegador.</li><li>Use políticas RLS no Supabase para separar os dados de cada residência.</li><li>O documento original deve ser preservado para conferência.</li><li>A IA deve sugerir itens; o usuário confirma antes de lançar no estoque.</li></ul></article>
  <article class="panel"><h2>Dados deste dispositivo</h2><p class="muted">A versão inicial mantém uma cópia local para testes. Exporte seus dados antes de limpar o navegador.</p><button class="danger-outline" id="clearData">Apagar dados locais</button></article>
 </section>
-<footer>DESPENSA · Controle doméstico inteligente <span>Aplicativo v0.9.5 · Dicionário Inteligente 1.1</span></footer>
+<footer>DESPENSA · Controle doméstico inteligente <span>Aplicativo v0.9.6 · Dicionário Inteligente 1.1</span></footer>
 </main></div>
 <div id="toast" class="toast" role="status"></div>
 <script defer src="dicionario-produtos.js"></script>
