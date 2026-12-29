@@ -159,8 +159,8 @@
  <article class="panel"><h2>Cadastrar produto</h2><form id="productForm" class="form-grid">
   <label>Nome do produto<input id="pName" required placeholder="Ex.: Leite integral"></label>
   <label>Marca<input id="pBrand" placeholder="Marca (opcional)"></label>
-  <label>Categoria<select id="pCategory" required></select></label>
-  <label>Subcategoria<select id="pSubcategory"><option value="">Selecione uma categoria primeiro</option></select></label>
+  <label>Segmento<select id="pCategory" required></select></label>
+  <label hidden>Subcategoria<select id="pSubcategory"><option value="">Selecione uma categoria primeiro</option></select></label>
   <label>Unidade-base<select id="pUnit"><option value="kg">kg</option><option value="L">L</option><option value="un">unidade</option><option value="g">g</option><option value="ml">ml</option></select></label>
   <label>Conteúdo por embalagem<input id="pPack" type="number" min=".001" step=".001" value="1" required></label>
   <label>Unidade do conteúdo<select id="pPackUnit"><option value="kg">kg</option><option value="g">g</option><option value="L">L</option><option value="ml">ml</option><option value="un">unidade</option></select></label>
@@ -217,6 +217,11 @@
  <p class="muted full">O app lembra do texto do cupom: na próxima nota, ele reconhece este produto pelo nome corrigido.</p>
  <div id="editFeedback" class="feedback full" role="alert"></div>
  <div class="form-actions"><button type="submit" class="primary" id="saveEdit">Salvar</button><button type="button" class="secondary" id="cancelEdit">Cancelar</button></div>
+</form></dialog>
+<dialog class="product-editor segment-picker" id="segmentPicker" aria-labelledby="segmentTitle"><form id="segmentForm">
+ <div class="panel-head"><h2 id="segmentTitle">Escolher segmento</h2><button type="button" class="text-btn" id="closeSegment">Fechar</button></div>
+ <input id="segmentSearch" type="search" enterkeyhint="done" autocomplete="off" aria-label="Buscar segmento" aria-controls="segmentResults" placeholder="Digite: doce, leite, limpeza...">
+ <div id="segmentResults" role="listbox" aria-label="Segmentos"></div>
 </form></dialog>
 <nav class="tabbar" aria-label="Atalhos"><button type="button" class="nav-item active" data-page="dashboard"><svg class="ic" aria-hidden="true"><use href="#i-gastos"/></svg><span>Gastos</span></button><button type="button" class="nav-item" data-page="lista"><svg class="ic" aria-hidden="true"><use href="#i-lista"/></svg><span>Lista</span></button><button type="button" class="nav-item scan" data-page="notas"><svg class="ic" aria-hidden="true"><use href="#i-nota"/></svg><span>Ler nota</span></button><button type="button" class="nav-item" data-page="estoque"><svg class="ic" aria-hidden="true"><use href="#i-despensa"/></svg><span>Despensa</span></button><button type="button" class="nav-more" id="mobileMenuToggle" aria-label="Abrir menu de navegação" aria-expanded="false" aria-controls="sidebar"><svg class="ic" aria-hidden="true"><use href="#i-mais"/></svg><span>Mais</span></button></nav>
 <div id="toast" class="toast" role="status"></div>

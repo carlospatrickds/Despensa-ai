@@ -168,6 +168,13 @@ button.upload-card{border:0;font:inherit;text-align:left}.upload-card.main-uploa
 .product-editor{width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:22px;border:0;border-radius:16px;background:var(--surface);color:var(--ink)}
 .product-editor .form-grid{align-items:end}.ai-name-hint{margin-top:14px}
 .product-editor::backdrop{background:#1c1b3399}.product-editor .form-grid{margin-top:0}.product-editor h2,.product-editor .full{grid-column:1/-1}
+.segment-button{display:flex;align-items:center;width:100%;min-width:0;height:46px;padding:0 40px 0 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232b2a8c' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6'/%3E%3Cpath d='m15 15 5 5'/%3E%3C/svg%3E") right 12px center/20px no-repeat;color:var(--ink);font:500 15px var(--body);text-align:left;cursor:pointer}
+.segment-button:hover{border-color:var(--indigo)}.segment-button.blank{color:var(--muted)}
+.segment-picker{height:min(640px,calc(100dvh - 32px));overflow:hidden}.segment-picker[open]{display:flex}.segment-picker form{display:flex;flex:1;min-width:0;flex-direction:column;gap:12px}
+.segment-picker input{width:100%;height:50px;padding:0 13px;border:1.5px solid var(--indigo);border-radius:10px;background:var(--surface);color:var(--ink);font:400 16px var(--body)}
+#segmentResults{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}#segmentResults h3{margin:16px 0 2px;font:700 14px var(--body);color:var(--muted)}#segmentResults h3:first-child{margin-top:0}
+#segmentResults button{display:block;width:100%;min-height:48px;padding:9px 10px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:400 16px/1.35 var(--body);text-align:left;cursor:pointer}
+#segmentResults button:hover,#segmentResults button[aria-selected=true]{background:var(--indigo-soft)}#segmentResults strong{display:block;font-weight:600}#segmentResults small{color:var(--muted);font-size:14px}#segmentResults small:empty{display:none}
 .photo-editor{scroll-margin-top:calc(var(--top) + 14px)}
 .photo-editor canvas{display:block;width:auto;max-width:100%;max-height:58vh;margin:16px auto;border-radius:10px;background:var(--bg)}
 .dictation{margin-top:14px;padding:16px;border-radius:12px;background:var(--bg)}.dictation label{display:block;font-weight:600}

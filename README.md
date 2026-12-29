@@ -196,3 +196,4 @@ Painel mensal com seleção de competência e Kanban semanal de compras registra
 - Em **Ler nota → Falar ou digitar**, a pessoa diz itens, quantidades e valores (e, se quiser, loja, data e total). A IA organiza e tudo passa pela mesma conferência da nota.
 - O valor dito vale pelo item inteiro, salvo “cada” ou “o quilo”. As contas são feitas na função, não pela IA. Item sem valor fica pendente.
 - Usa a função `lista-compras` 1.1.0 (`modo: "compra"`). Sem migração.
+- Escolha de segmento por busca: digitar “do” mostra Doces; palavras como “churros” ou “detergente” levam ao segmento certo. Dicionário ampliado.
