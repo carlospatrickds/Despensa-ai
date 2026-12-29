@@ -76,7 +76,7 @@ create table if not exists public.stock_movements (
 create index if not exists idx_products_household on public.products(household_id);
 create index if not exists idx_purchases_household_date on public.purchases(household_id,purchased_at);
 create index if not exists idx_movements_household_date on public.stock_movements(household_id,moved_at);
-create or replace view public.stock_balances as
+create or replace view public.stock_balances with (security_invoker = true) as
  select household_id,product_id,unit,sum(quantity_delta) as balance
  from public.stock_movements group by household_id,product_id,unit;
 
@@ -103,5 +103,36 @@ create policy "purchase items through household purchase" on public.purchase_ite
 using(exists(select 1 from public.purchases p where p.id=purchase_id and public.is_household_member(p.household_id)))
 with check(exists(select 1 from public.purchases p where p.id=purchase_id and public.is_household_member(p.household_id)));
 
--- IMPORTANTE: políticas de INSERT de household e membership precisam de fluxo de criação
--- controlado (RPC/Edge Function) para evitar que um usuário se associe a qualquer residência.
+-- Residências só são criadas por esta função, que vincula quem criou como proprietário.
+-- Cópia da versão que já está em uso no Supabase (limite de 10 residências no projeto).
+create or replace function public.create_household(p_name text)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    v_user_id uuid;
+    v_household_id uuid;
+    v_count integer;
+begin
+    v_user_id := auth.uid();
+    if v_user_id is null then
+        raise exception 'É necessário estar autenticado para criar uma residência.';
+    end if;
+    if p_name is null or length(trim(p_name)) = 0 then
+        raise exception 'Informe o nome da residência.';
+    end if;
+    perform pg_advisory_xact_lock(73190421);
+    select count(*) into v_count from public.households;
+    if v_count >= 10 then
+        raise exception 'Limite máximo de 10 residências atingido.';
+    end if;
+    insert into public.households(name) values (trim(p_name)) returning id into v_household_id;
+    insert into public.household_members(household_id, user_id, role)
+    values (v_household_id, v_user_id, 'owner');
+    return v_household_id;
+end;
+$$;
+revoke all on function public.create_household(text) from public, anon;
+grant execute on function public.create_household(text) to authenticated;
