@@ -1,10 +1,17 @@
 {
-  "name": "Despensa — Compras e Estoque",
+  "name": "Despensa",
   "short_name": "Despensa",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f7f3ec",
-  "theme_color": "#3730a3",
+  "background_color": "#2b2a8c",
+  "theme_color": "#2b2a8c",
   "lang": "pt-BR",
-  "icons": []
+  "icons": [
+    {
+      "src": "assets/icone.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
 }
