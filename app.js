@@ -1,4 +1,4 @@
-// Despensa-ai v1.2.0 — redesign: gastos em forma de cupom fiscal
+// Despensa-ai v1.3.0 — redesign: gastos em forma de cupom fiscal
 // Script clássico com defer: permite abrir por Live Server e também evita
 // o bloqueio de módulos ES quando o usuário abre index.html diretamente.
 window.addEventListener('error', (event) => {
@@ -34,6 +34,8 @@ function num(v){return Number(v||0)}
 function toast(s, duration=5000){let t=$('#toast');t.textContent=s;t.classList.add('show');clearTimeout(window.__toastTimer);window.__toastTimer=setTimeout(()=>t.classList.remove('show'),duration)}
 function norm(q,u){q=num(q);if(u==='g')return q/1000;if(u==='ml')return q/1000;return q}
 function displayQty(q,u){return `${Number(q.toFixed(3)).toLocaleString('pt-BR')} ${u}`}
+// function: usada em render(), que roda antes do fim do arquivo.
+function qtyText(q,unit){return `${Number(num(q).toFixed(3)).toLocaleString('pt-BR')} ${unit}`}
 const round2=v=>Math.round((num(v)+Number.EPSILON)*100)/100;
 // Converte a compra para a unidade-base do produto. Retorna null quando as unidades não têm conversão (ex.: kg e ml).
 function normalizedQuantity(p,count,pack,unit){
@@ -229,7 +231,7 @@ async function deletePurchase(purchaseId){
 }
 function categoryTotalsForPeriod(period){let out={};const now=new Date();db.purchases.filter(p=>{let d=new Date(p.date+'T12:00:00');if(period==='all')return true;if(period==='year')return d.getFullYear()===now.getFullYear();if(period==='quarter')return d.getFullYear()===now.getFullYear()&&Math.floor(d.getMonth()/3)===Math.floor(now.getMonth()/3);return p.date?.startsWith(today().slice(0,7))}).forEach(p=>(p.items||[]).forEach(i=>{let pr=product(i.product_id);if(pr)out[pr.category]=(out[pr.category]||0)+num(i.total)}));return out}
 function renderBars(el,obj){if(!el)return;let entries=Object.entries(obj).sort((a,b)=>b[1]-a[1]);if(!entries.length){el.classList.add('empty');el.textContent='Sem dados para o período selecionado.';return}el.classList.remove('empty');let max=Math.max(...entries.map(x=>x[1]),1);el.innerHTML=entries.map(([k,v])=>`<div class="bar-line"><span>${esc(k)}</span><div class="bar-track"><div class="bar-fill" style="width:${v/max*100}%"></div></div><span class="bar-value">${money(v)}</span></div>`).join('')}
-function renderStock(){let q=($('#stockSearch')?.value||'').toLowerCase(),f=$('#stockFilter')?.value||'all';let arr=activeProducts().filter(p=>p.name.toLowerCase().includes(q));arr=arr.filter(p=>f==='low'?isLow(p):f==='positive'?productBalance(p.id)>0:true);$('#stockRows').innerHTML=arr.map(p=>{let bal=productBalance(p.id),low=isLow(p);return `<tr><td><strong>${esc(cleanProductName(p.name))}</strong><br><small>${esc(p.brand||'')}</small></td><td>${esc(p.category)}</td><td>${displayQty(bal,p.unit)}</td><td>${displayQty(num(p.min),p.unit)}</td><td>${p.unit}</td><td><span class="pill ${low||bal<=0?'warn':''}">${low?'Repor':bal<=0?'Sem estoque':'Em estoque'}</span></td><td><button class="text-btn" data-out="${p.id}">Dar baixa</button></td></tr>`}).join('')||'<tr><td colspan="7">Nenhum produto encontrado.</td></tr>';$$('[data-out]').forEach(b=>b.onclick=()=>{page('consumo');$('#moveProduct').value=b.dataset.out;$('#moveUnit').value=product(b.dataset.out)?.unit||''})}
+function renderStock(){let q=($('#stockSearch')?.value||'').toLowerCase(),f=$('#stockFilter')?.value||'all';let arr=activeProducts().filter(p=>p.name.toLowerCase().includes(q));arr=arr.filter(p=>f==='low'?isLow(p):f==='positive'?productBalance(p.id)>0:true);$('#stockRows').innerHTML=arr.map(p=>{let bal=productBalance(p.id),low=isLow(p);return `<tr><td><strong>${esc(cleanProductName(p.name))}</strong><br><small>${esc(p.brand||'')}</small></td><td>${esc(p.category)}</td><td>${displayQty(bal,p.unit)}</td><td>${displayQty(num(p.min),p.unit)}</td><td>${p.unit}</td><td><span class="pill ${low||bal<=0?'warn':''}">${low?'Repor':bal<=0?'Sem estoque':'Em estoque'}</span></td><td>${bal>1e-9?`<button class="text-btn" data-out="${p.id}">Dar baixa</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="7">Nenhum produto encontrado.</td></tr>';$$('[data-out]').forEach(b=>b.onclick=()=>{page('consumo');$('#moveType').value='consumption';renderMoveSelect();$('#moveProduct').value=b.dataset.out;resetMoveAmount()})}
 function productSimilarity(a,b){
  const clean=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(codigo|cod|ref)\s*:?\s*[a-z0-9-]+/g,' ').replace(/\b\d+(?:[.,]\d+)?\s*(?:g|kg|ml|l)\b/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
  const ta=clean(a).split(/\s+/).filter(x=>x.length>=3),tb=clean(b).split(/\s+/).filter(x=>x.length>=3);if(!ta.length||!tb.length)return 0;
@@ -278,7 +280,41 @@ function renderProductList(){
  $$('[data-archive]').forEach(b=>b.onclick=()=>archiveCatalogProduct(b.dataset.archive));
  $$('[data-restore]').forEach(b=>b.onclick=()=>restoreCatalogProduct(b.dataset.restore));
 }
-function renderMoveSelect(){let s=$('#moveProduct'),old=s.value;s.innerHTML='<option value="">Selecione...</option>'+activeProducts().map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');if(old&&product(old)&&!product(old).archived)s.value=old}
+// Nas saídas, lista só o que tem em estoque, com o saldo ao lado.
+function renderMoveSelect(){
+ const s=$('#moveProduct'),old=s.value,adding=$('#moveType').value==='adjustment_in',list=activeProducts().filter(p=>adding||productBalance(p.id)>1e-9).sort((a,b)=>cleanProductName(a.name).localeCompare(cleanProductName(b.name),'pt-BR'));
+ s.innerHTML=`<option value="">${list.length?'Selecione...':'Nada em estoque'}</option>`+list.map(p=>`<option value="${p.id}">${esc(cleanProductName(p.name))} (${qtyText(productBalance(p.id),p.unit)})</option>`).join('');
+ if(list.some(p=>p.id===old))s.value=old;updateMovePreview();
+}
+// Uma embalagem, na unidade do estoque. Produto vendido a peso não tem embalagem.
+function onePackage(p){
+ if(p.unit==='un')return 1;
+ const size=parseSize(p.name),value=size&&!size.multi?normalizedQuantity(p,1,size.raw,size.unit):null;if(value>0)return value;
+ const pack=num(p.pack_size);if(!(pack>0)||(p.pack_unit==='kg'&&!Number.isInteger(pack)))return null;
+ return normalizedQuantity(p,1,pack,p.pack_unit);
+}
+// Base da fração: 1 embalagem quando há mais de uma; senão, o que resta.
+function fractionBases(p){const all=productBalance(p.id),pack=onePackage(p);return {all,pack:pack&&all>pack+1e-9?pack:null}}
+function fractionOf(p,fraction,useAll=false){
+ const b=fractionBases(p),base=!useAll&&b.pack?b.pack:b.all;
+ return base===b.all&&fraction===1?b.all:Number((base*fraction).toFixed(3));
+}
+let moveFraction=null,moveBaseAll=false;
+function resetMoveAmount(){moveFraction=null;moveBaseAll=false;$('#moveQty').value='';updateMovePreview()}
+function moveQuantity(){
+ const p=product($('#moveProduct').value);if(!p)return 0;
+ return $('#moveType').value==='adjustment_in'||moveFraction==='other'?num($('#moveQty').value):moveFraction?fractionOf(p,moveFraction,moveBaseAll):0;
+}
+function updateMovePreview(){
+ const p=product($('#moveProduct').value),adding=$('#moveType').value==='adjustment_in',typed=adding||moveFraction==='other';
+ $('#fractionField').hidden=!p||adding;$('#moveQtyLabel').hidden=!p||!typed;$('#moveUnitText').textContent=p?`(${p.unit})`:'';
+ $$('[data-fraction]').forEach(b=>b.setAttribute('aria-pressed',String(String(moveFraction)===String(b.dataset.fraction==='other'?'other':Number(b.dataset.fraction)))));
+ const bases=p?fractionBases(p):null;$('#fractionBase').hidden=!bases?.pack||moveFraction==='other';
+ if(bases?.pack){const [a,b]=$$('[data-base]');a.textContent=`De 1 ${p.unit==='un'?'unidade':'embalagem'}${p.unit==='un'?'':` (${qtyText(bases.pack,p.unit)})`}`;b.textContent=`De tudo (${qtyText(bases.all,p.unit)})`;a.setAttribute('aria-pressed',String(!moveBaseAll));b.setAttribute('aria-pressed',String(moveBaseAll))}
+ const q=moveQuantity(),box=$('#movePreview');box.hidden=!p||!(q>0);if(box.hidden)return;
+ const left=productBalance(p.id)+(adding?q:-q);
+ box.innerHTML=left<-1e-9?`Só tem <b>${qtyText(productBalance(p.id),p.unit)}</b> em estoque.`:`${adding?'Entram':'Saem'} <b>${qtyText(q,p.unit)}</b>. ${left<=1e-9?'Acaba.':`Ficam <b>${qtyText(left,p.unit)}</b>.`}`;
+}
 function renderHistory(){$('#movementHistory').innerHTML=tableMoves(db.movements)}
 function tableMoves(arr){return `<table><thead><tr><th>Data</th><th>Produto</th><th>Tipo</th><th>Quantidade</th><th>Observação</th></tr></thead><tbody>${arr.map(m=>{let p=product(m.product_id);return `<tr><td>${m.date?shortDate(m.date):''}</td><td>${esc(cleanProductName(p?.name)||'Produto removido')}</td><td>${typeName(m.type)}</td><td>${m.delta>0?'+':''}${displayQty(m.delta,p?.unit||'un')}</td><td>${esc(m.note||m.market||'—')}</td></tr>`}).join('')||'<tr><td colspan="5">Nenhuma movimentação registrada.</td></tr>'}</tbody></table>`}
 function typeName(t){return ({purchase:'Compra',consumption:'Consumo',loss:'Perda / descarte',adjustment:'Ajuste'})[t]||t}
@@ -286,8 +322,12 @@ function renderReports(){let period=$('#reportPeriod')?.value||'month',purchases
 function inPeriod(date,period){let d=new Date(date+'T12:00:00'),n=new Date();return period==='all'||(period==='year'?d.getFullYear()===n.getFullYear():period==='quarter'?d.getFullYear()===n.getFullYear()&&Math.floor(d.getMonth()/3)===Math.floor(n.getMonth()/3):date?.startsWith(today().slice(0,7)))}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 $('#productForm').onsubmit=async e=>{e.preventDefault();let name=$('#pName').value.trim();if(!name)return;if(!cloudReady||!activeHousehold)return toast('Nuvem indisponível: entre na conta e confirme a residência antes de cadastrar.');if(activeProducts().some(p=>p.name.toLowerCase()===name.toLowerCase()))return toast('Esse produto já está cadastrado.');const near=activeProducts().map(p=>({p,score:productSimilarity(name,p.name)})).filter(x=>x.score>=.72).sort((a,b)=>b.score-a.score)[0];if(near&&!confirm(`Possível duplicidade: “${near.p.name}” (${Math.round(near.score*100)}% de semelhança). Deseja cadastrar outro produto mesmo assim?`))return;let unit=$('#pUnit').value,pu=$('#pPackUnit').value;const categoryId=$('#pCategory').value,subcategoryId=$('#pSubcategory').value,category=dictionaryCategory(categoryId);if(!category)return toast('Selecione uma categoria válida.');const subcategory=dictionarySubcategoryName(categoryId,subcategoryId);let p={id:id(),name,brand:$('#pBrand').value,category:category.name,subcategory,categoryId,subcategoryId,categoryStatus:subcategory?'confirmed':'pending',categorySource:'manual',unit,pack_size:num($('#pPack').value),pack_unit:pu,min:num($('#pMin').value),barcode:$('#pBarcode').value};let {error}=await supabaseClient.from('products').insert({id:p.id,household_id:activeHousehold,name:p.name,brand:p.brand||null,category:p.category,subcategory:p.subcategory||null,category_status:p.categoryStatus,category_source:'manual',base_unit:p.unit,pack_size:p.pack_size,pack_unit:p.pack_unit,min_stock:p.min,barcode:p.barcode||null});if(error){console.error(error);return toast('Não foi possível salvar na nuvem: '+error.message);}db.products.push(p);localStorage.setItem(KEY,JSON.stringify(db));render();e.target.reset();$('#pPack').value=1;$('#pMin').value=0;$('#pSubcategory').innerHTML=dictionarySubcategoryOptions($('#pCategory').value);toast('Produto salvo no Supabase.');};
-$('#moveProduct').onchange=()=>$('#moveUnit').value=product($('#moveProduct').value)?.unit||'';
-$('#movementForm').onsubmit=async e=>{e.preventDefault();let pid=$('#moveProduct').value,p=product(pid),q=num($('#moveQty').value),choice=$('#moveType').value,out=choice!=='adjustment_in',t=choice.startsWith('adjustment')?'adjustment':choice;if(!p||q<=0)return;if(!cloudReady||!activeHousehold)return $('#moveFeedback').textContent='Nuvem indisponível. Faça login e confirme a residência.';if(out&&q>productBalance(pid)+1e-9)return $('#moveFeedback').textContent='Saldo insuficiente. Confira o estoque antes de registrar a saída.';let delta=out?-q:q;let row={household_id:activeHousehold,product_id:pid,movement_type:t,quantity_delta:delta,unit:p.unit,note:$('#moveNote').value||null,moved_at:$('#moveDate').value||today(),created_by:(await supabaseClient.auth.getUser()).data.user.id};let {error}=await supabaseClient.from('stock_movements').insert(row);if(error)return $('#moveFeedback').textContent='Falha ao gravar na nuvem: '+error.message;addMovement(pid,delta,t,$('#moveDate').value,$('#moveNote').value);localStorage.setItem(KEY,JSON.stringify(db));render();e.target.reset();$('#moveDate').value=today();$('#moveFeedback').textContent='Movimentação gravada no Supabase.';toast('Estoque atualizado na nuvem.');};
+$('#moveProduct').onchange=resetMoveAmount;
+$('#moveType').onchange=()=>{renderMoveSelect();resetMoveAmount()};
+$('#moveQty').oninput=updateMovePreview;
+$$('[data-fraction]').forEach(b=>b.onclick=()=>{moveFraction=b.dataset.fraction==='other'?'other':Number(b.dataset.fraction);updateMovePreview();if(moveFraction==='other')$('#moveQty').focus()});
+$$('[data-base]').forEach(b=>b.onclick=()=>{moveBaseAll=b.dataset.base==='all';updateMovePreview()});
+$('#movementForm').onsubmit=async e=>{e.preventDefault();let pid=$('#moveProduct').value,p=product(pid),q=moveQuantity(),choice=$('#moveType').value,out=choice!=='adjustment_in',t=choice.startsWith('adjustment')?'adjustment':choice;if(!p)return;if(q<=0)return $('#moveFeedback').textContent='Escolha quanto saiu ou informe a quantidade.';const sendButton=e.target.querySelector('[type=submit]');if(sendButton.disabled)return;if(!cloudReady||!activeHousehold)return $('#moveFeedback').textContent='Nuvem indisponível. Faça login e confirme a residência.';if(out&&q>productBalance(pid)+1e-9)return $('#moveFeedback').textContent='Saldo insuficiente. Confira o estoque antes de registrar a saída.';let delta=out?-q:q;let row={household_id:activeHousehold,product_id:pid,movement_type:t,quantity_delta:delta,unit:p.unit,note:$('#moveNote').value||null,moved_at:$('#moveDate').value||today(),created_by:(await supabaseClient.auth.getUser()).data.user.id};sendButton.disabled=true;let error;try{({error}=await supabaseClient.from('stock_movements').insert(row))}catch(err){error=err}finally{sendButton.disabled=false}if(error)return $('#moveFeedback').textContent='Falha ao gravar na nuvem: '+error.message;addMovement(pid,delta,t,$('#moveDate').value,$('#moveNote').value);localStorage.setItem(KEY,JSON.stringify(db));e.target.reset();$('#moveDate').value=today();render();resetMoveAmount();$('#moveFeedback').textContent=`${out?'Saíram':'Entraram'} ${qtyText(q,p.unit)} de ${cleanProductName(p.name)}. ${productBalance(pid)<=1e-9?'Acabou.':`Ficam ${qtyText(productBalance(pid),p.unit)}.`}`;toast('Estoque atualizado.');};
 // Mantém a lista de produtos das linhas já abertas igual ao catálogo atual.
 function refreshItemRows(){$$('#purchaseItems .it-product').forEach(s=>{const old=s.value;s.innerHTML='<option value="">Produto...</option>'+activeProducts().map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');if(old&&product(old)&&!product(old).archived)s.value=old})}
 function itemRow(){
@@ -647,9 +687,14 @@ function parseStockCommand(text){
  // "um litro e meio", "2 quilos e meio"
  t=t.replace(/\b(\d+|[a-z]+) (litros?|quilos?|kilos?|kg) e mei[oa]\b/g,(all,n,u)=>{const v=Number(n)||SPOKEN_NUMBERS[n];return v?`${v+.5} ${u}`:all});
  const number='\\d+(?:\\.\\d+)?|(?:'+Object.keys(SPOKEN_NUMBERS).sort((a,b)=>b.length-a.length).join('|')+')\\b';
- const parts=t.split(new RegExp(`\\s*,\\s*(?:e\\s+)?|\\s+(?:e|mais)\\s+(?=(?:${number}|o|a|os|as|todos?|todas?)\\s)`)).filter(Boolean);
+ const parts=t.split(new RegExp(`\\s*,\\s*(?:e\\s+)?|\\s+(?:e|mais)\\s+(?=(?:${number}|o|a|os|as|todos?|todas?|metade|terco|quarto|\\d\\/\\d)\\s)`)).filter(Boolean);
  return parts.map(part=>{
-  let p=part.replace(/^(de|do|da|dos|das)\s+/,'').trim(),all=finished,qty=null,unit=null,m;
+  let p=part.replace(/^(de|do|da|dos|das)\s+/,'').trim(),all=finished,qty=null,unit=null,fraction=null,m;
+  // "metade do leite", "um terço do arroz", "1/4 do queijo", "três quartos da água"
+  if(m=p.match(/^(?:a |[oa] )?(metade|tres quartos|3 quartos|dois tercos|2 tercos|(?:um |1 )?terco|(?:um |1 )?quarto|([1-9])\/([1-9]))\s+(?:de |do |da |dos |das )?(?:(?:um|uma|1) )?(?:(?:pacote|caixa|garrafa|lata|pote|frasco|saco|barra|vidro)s? (?:de |do |da ))?/)){
+   fraction=m[2]?Number(m[2])/Number(m[3]):/metade/.test(m[1])?.5:/(tres|3) quartos/.test(m[1])?.75:/(dois|2) tercos/.test(m[1])?2/3:/terco/.test(m[1])?1/3:.25;
+   if(fraction>0&&fraction<=1){p=p.slice(m[0].length);all=false}else fraction=null;
+  }
   if(m=p.match(/^(tod[oa]s?(?: [oa]s?)?|o resto d[eoa]s?)\s+/)){all=true;p=p.slice(m[0].length)}
   p=p.replace(/^[oa]s?\s+/,'');
   if(m=p.match(new RegExp(`^(${number})\\s*(?=[a-z])`))){qty=Number(m[1])||SPOKEN_NUMBERS[m[1]];p=p.slice(m[0].length).trim();all=false}
@@ -657,7 +702,7 @@ function parseStockCommand(text){
   if(m=p.match(/^([a-z]+)\s+(?:de|do|da)\s+/)){if(SPOKEN_UNITS[m[1]]){unit=SPOKEN_UNITS[m[1]];p=p.slice(m[0].length)}}
   if(!unit)p=p.replace(new RegExp(`^(${PACK_WORDS})\\s+(?:de|do|da)\\s+`),'');
   p=p.replace(/[.\s]+$/,'').replace(/^(de|do|da|dos|das)\s+/,'').trim();
-  return {name:p,qty:qty??1,unit,all,loss};
+  return {name:p,qty:qty??1,unit,all,loss,fraction};
  }).filter(x=>x.name);
 }
 // Do mais exato ao mais amplo: nome, abreviação do cupom, tipo do produto.
@@ -674,12 +719,11 @@ function findStockProducts(name){
  return [];
 }
 function commandQuantity(p,item){
- const balance=productBalance(p.id);if(item.all)return balance;
+ const balance=productBalance(p.id);if(item.all)return balance;if(item.fraction)return fractionOf(p,item.fraction,item.ofAll);
  if(!item.unit)return p.unit==='un'?item.qty:normalizedQuantity(p,item.qty,num(p.pack_size)||1,p.pack_unit);
  if(p.unit==='un'){const size=parseSize(p.name),want={g:['kg',.001],kg:['kg',1],ml:['L',.001],L:['L',1]}[item.unit];return size?.[want[0]]?item.qty*want[1]/size[want[0]]:null}
  return normalizedQuantity(p,item.qty,1,item.unit);
 }
-const qtyText=(q,unit)=>`${Number(q.toFixed(3)).toLocaleString('pt-BR')} ${unit}`;
 let speakReplies=false,pendingCard=null;
 function speak(text){
  if(!speakReplies||!('speechSynthesis' in window))return;
@@ -709,6 +753,7 @@ function proposeStockOut(item,chosen){
  const left=Math.max(0,balance-q),el=silvinhoSays(short?`Só tem ${qtyText(balance,p.unit)} de ${name}. Tiro tudo?`:`Tirar ${qtyText(q,p.unit)} de ${name}?`);
  const card=document.createElement('div');card.className='silvinho-confirm';
  card.innerHTML=`<p>Estoque: <b>${qtyText(balance,p.unit)}</b> agora, <b>${left<=1e-9?'zerado':qtyText(left,p.unit)}</b> depois.</p><div><button type="button" class="primary">Tirar</button><button type="button" class="secondary">Cancelar</button></div>`;
+ const bases=fractionBases(p);
  const [yes,no]=card.querySelectorAll('button');
  const close=()=>{card.remove();if(pendingCard?.card===card)pendingCard=null};
  no.onclick=()=>{close();silvinhoSays('Tudo bem, não tirei nada.')};
@@ -724,6 +769,8 @@ function proposeStockOut(item,chosen){
    scrollSilvinho();
   }catch(err){console.error(err);yes.disabled=no.disabled=false;silvinhoSays('Não consegui tirar do estoque: '+err.message)}
  };
+ // Fração com mais de uma embalagem: por padrão é de uma; oferece trocar para o total.
+ if(item.fraction&&!item.ofAll&&bases.pack){const b=document.createElement('button');b.type='button';b.className='text-btn';b.textContent=`Era de tudo que tem (${qtyText(fractionOf(p,item.fraction,true),p.unit)})`;b.onclick=()=>{close();proposeStockOut({...item,ofAll:true},p)};card.append(b)}
  el.append(card);pendingCard={card,yes,no};scrollSilvinho();
 }
 function scrollSilvinho(){const box=$('#silvinhoMessages');box.scrollTop=box.scrollHeight;box.lastElementChild?.scrollIntoView({block:'nearest'})}

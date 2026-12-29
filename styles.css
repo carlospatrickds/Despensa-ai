@@ -159,6 +159,12 @@ td small{color:var(--muted)}
 .upload-card input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer;font-size:0}
 .upload-card:focus-within{outline:3px solid var(--yellow);outline-offset:2px}
 .file-names{margin:0 2px 18px;color:var(--indigo);font-size:14px;overflow-wrap:anywhere}.file-names:empty{display:none}
+.fraction-field{grid-column:1/-1;min-width:0;margin:0;padding:0;border:0}.fraction-field legend{padding:0;margin-bottom:8px;color:var(--muted);font-size:14px;font-weight:600}
+.fraction-field .seg-toggle{display:flex;max-width:460px;margin-bottom:10px}.fraction-field .seg-toggle button{flex:1;padding:4px 8px}
+.fraction-options{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;max-width:640px}
+.fraction-options button{min-height:52px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:700 16px var(--body);cursor:pointer}
+.fraction-options button:hover{border-color:var(--indigo)}.fraction-options button[aria-pressed=true]{border-color:var(--yellow);background:var(--yellow)}
+.move-preview{grid-column:1/-1;padding:13px 16px;border-radius:10px;background:var(--indigo-soft);font-size:16px}
 .photo-editor{scroll-margin-top:calc(var(--top) + 14px)}
 .photo-editor canvas{display:block;width:auto;max-width:100%;max-height:58vh;margin:16px auto;border-radius:10px;background:var(--bg)}
 .photo-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px}
@@ -273,6 +279,7 @@ body:is([data-page=silvinho],[data-page=notas],[data-page=settings]) .silvinho-f
   #page-estoque tr{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:4px 14px;padding:14px 0;border-bottom:1px solid var(--line)}
   #page-estoque td{padding:0;border:0}#page-estoque td:first-child{grid-column:1/-1;overflow-wrap:anywhere}#page-estoque td:first-child br{display:none}#page-estoque td:last-child{justify-self:end}
   .silvinho-messages{max-height:none;padding:16px}.silvinho-message{max-width:92%}.silvinho-prompts,.silvinho-input-row{padding-inline:16px}
+  .fraction-options{grid-template-columns:repeat(3,minmax(0,1fr))}
   .silvinho-fab{right:14px;bottom:calc(84px + env(safe-area-inset-bottom));width:60px;height:60px}.main{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
   .silvinho-input-row .primary{padding:0 14px}
   .toast{right:16px;left:16px;bottom:calc(84px + env(safe-area-inset-bottom))}

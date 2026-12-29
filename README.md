@@ -1,4 +1,4 @@
-Versão do aplicativo: 1.2.0 | Endpoint hyper-processor: 0.7.6
+Versão do aplicativo: 1.3.0 | Endpoint hyper-processor: 0.7.6
 
 # Despensa — Controle inteligente de compras e estoque (MVP 0.4)
 
@@ -157,3 +157,12 @@ Painel mensal com seleção de competência e Kanban semanal de compras registra
 - A função confere soma, número de itens e quantidade × preço. Se não fechar, faz uma segunda leitura e fica com a melhor.
 - Leitura que não bate com a nota gera um aviso e pede confirmação antes de aceitar.
 - Exige publicar a função `hyper-processor`.
+
+
+## Versão 1.3.0 — baixa por fração
+
+- Em Consumo: **Todo, 3/4, Metade, 1/3, 1/4** ou outra quantidade, com prévia do que sai e do que fica.
+- Com mais de uma embalagem, a fração vale para uma; dá para trocar para o total. Com uma ou menos, vale para o que resta.
+- Nas saídas, a lista mostra só o que tem em estoque, com o saldo.
+- O Silvinho entende “usei metade do leite”, “um terço do arroz”, “1/4 do queijo”.
+- Não exige migração nem publicação de funções.
