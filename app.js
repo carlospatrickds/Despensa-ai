@@ -1,4 +1,4 @@
-// Despensa-ai v1.4.0 — redesign: gastos em forma de cupom fiscal
+// Despensa-ai v1.5.0 — redesign: gastos em forma de cupom fiscal
 // Script clássico com defer: permite abrir por Live Server e também evita
 // o bloqueio de módulos ES quando o usuário abre index.html diretamente.
 window.addEventListener('error', (event) => {
@@ -85,7 +85,7 @@ function initDictionaryForm(){
 initDictionaryForm();
 function addMovement(pid,delta,type,date,note,price=0,market=''){db.movements.unshift({id:id(),product_id:pid,delta,type,date:date||today(),note:note||'',price,market})}
 function closeMobileMenu(){const sidebar=$('#sidebar'),toggle=$('#mobileMenuToggle');document.body.classList.remove('menu-open');sidebar?.classList.remove('mobile-open');toggle?.setAttribute('aria-expanded','false');toggle?.setAttribute('aria-label','Abrir menu de navegação');}
-function page(name){$$('.page').forEach(x=>x.classList.toggle('active',x.id==='page-'+name));$$('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.page===name));closeMobileMenu();document.body.dataset.page=name;if(name!=='silvinho'){recognition?.abort();window.speechSynthesis?.cancel()}if(name==='settings')$('#settingsBtn').blur();window.scrollTo(0,0);render()}
+function page(name){$$('.page').forEach(x=>x.classList.toggle('active',x.id==='page-'+name));$$('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.page===name));closeMobileMenu();document.body.dataset.page=name;recognition?.abort();if(name!=='silvinho')window.speechSynthesis?.cancel();if(name==='lista')refreshList();if(name==='settings')$('#settingsBtn').blur();window.scrollTo(0,0);render()}
 $$('.nav-item').forEach(b=>b.onclick=()=>page(b.dataset.page));
 $('#mobileMenuToggle')?.addEventListener('click',()=>{const sidebar=$('#sidebar'),toggle=$('#mobileMenuToggle'),open=!sidebar.classList.contains('mobile-open');sidebar.classList.toggle('mobile-open',open);document.body.classList.toggle('menu-open',open);toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Fechar menu de navegação':'Abrir menu de navegação');});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMobileMenu();});
@@ -98,7 +98,7 @@ function render(){
  $('#mStock').textContent=activeProducts().filter(p=>productBalance(p.id)>0).length;
  const missing=activeProducts().filter(isMissing);$('#mLow').textContent=missing.length;
  $('#lowList').innerHTML=missing.length?missing.map(p=>`<div class="list-row"><span>${esc(cleanProductName(p.name))}</span><strong>${productBalance(p.id)<=1e-9?'Acabou':displayQty(productBalance(p.id),p.unit)}</strong></div>`).join(''):'<div class="empty">Nada em falta. Registre o consumo para o app saber o que acabou.</div>';
- renderStock();renderProductList();renderClassify();renderHistory();renderMoveSelect();refreshItemRows();renderReports();updateConnection();
+ renderList();renderStock();renderProductList();renderClassify();renderHistory();renderMoveSelect();refreshItemRows();renderReports();updateConnection();
 }
 // Em falta: abaixo do mínimo, ou já passou pela despensa e zerou.
 function isMissing(p){return isLow(p)||(productBalance(p.id)<=1e-9&&db.movements.some(m=>m.product_id===p.id))}
@@ -265,7 +265,7 @@ async function deletePurchase(purchaseId){
 }
 function categoryTotalsForPeriod(period){let out={};const now=new Date();db.purchases.filter(p=>{let d=new Date(p.date+'T12:00:00');if(period==='all')return true;if(period==='year')return d.getFullYear()===now.getFullYear();if(period==='quarter')return d.getFullYear()===now.getFullYear()&&Math.floor(d.getMonth()/3)===Math.floor(now.getMonth()/3);return p.date?.startsWith(today().slice(0,7))}).forEach(p=>(p.items||[]).forEach(i=>{let pr=product(i.product_id);if(pr)out[pr.category]=(out[pr.category]||0)+num(i.total)}));return out}
 function renderBars(el,obj){if(!el)return;let entries=Object.entries(obj).sort((a,b)=>b[1]-a[1]);if(!entries.length){el.classList.add('empty');el.textContent='Sem dados para o período selecionado.';return}el.classList.remove('empty');let max=Math.max(...entries.map(x=>x[1]),1);el.innerHTML=entries.map(([k,v])=>`<div class="bar-line"><span>${esc(k)}</span><div class="bar-track"><div class="bar-fill" style="width:${v/max*100}%"></div></div><span class="bar-value">${money(v)}</span></div>`).join('')}
-function renderStock(){let q=($('#stockSearch')?.value||'').toLowerCase(),f=$('#stockFilter')?.value||'all';let arr=activeProducts().filter(p=>p.name.toLowerCase().includes(q));arr=arr.filter(p=>f==='low'?isLow(p):f==='positive'?productBalance(p.id)>0:true);$('#stockRows').innerHTML=arr.map(p=>{let bal=productBalance(p.id),low=isLow(p);return `<tr><td><strong>${esc(cleanProductName(p.name))}</strong><br><small>${esc(p.brand||'')}</small></td><td>${esc(p.category)}</td><td>${displayQty(bal,p.unit)}</td><td>${displayQty(num(p.min),p.unit)}</td><td>${p.unit}</td><td><span class="pill ${low||bal<=0?'warn':''}">${low?'Repor':bal<=0?'Sem estoque':'Em estoque'}</span></td><td>${bal>1e-9?`<button class="text-btn" data-out="${p.id}">Dar baixa</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="7">Nenhum produto encontrado.</td></tr>';$$('[data-out]').forEach(b=>b.onclick=()=>{page('consumo');$('#moveType').value='consumption';renderMoveSelect();$('#moveProduct').value=b.dataset.out;resetMoveAmount()})}
+function renderStock(){let q=($('#stockSearch')?.value||'').toLowerCase(),f=$('#stockFilter')?.value||'all';let arr=activeProducts().filter(p=>p.name.toLowerCase().includes(q));arr=arr.filter(p=>f==='low'?isLow(p):f==='positive'?productBalance(p.id)>0:true);$('#stockRows').innerHTML=arr.map(p=>{let bal=productBalance(p.id),low=isLow(p);return `<tr><td><strong>${esc(cleanProductName(p.name))}</strong><br><small>${esc(p.brand||'')}</small></td><td>${esc(p.category)}</td><td>${displayQty(bal,p.unit)}</td><td>${displayQty(num(p.min),p.unit)}</td><td>${p.unit}</td><td><span class="pill ${low||bal<=0?'warn':''}">${low?'Repor':bal<=0?'Sem estoque':'Em estoque'}</span></td><td>${bal>1e-9?`<button class="text-btn" data-out="${p.id}">Dar baixa</button>`:''} ${listItemOf(p.id)?'<small>Na lista</small>':`<button class="text-btn" data-to-list="${p.id}">Pôr na lista</button>`}</td></tr>`}).join('')||'<tr><td colspan="7">Nenhum produto encontrado.</td></tr>';$$('[data-to-list]').forEach(b=>b.onclick=()=>addProductsToList([product(b.dataset.toList)]));$$('[data-out]').forEach(b=>b.onclick=()=>{page('consumo');$('#moveType').value='consumption';renderMoveSelect();$('#moveProduct').value=b.dataset.out;resetMoveAmount()})}
 function productSimilarity(a,b){
  const clean=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(codigo|cod|ref)\s*:?\s*[a-z0-9-]+/g,' ').replace(/\b\d+(?:[.,]\d+)?\s*(?:g|kg|ml|l)\b/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
  const ta=clean(a).split(/\s+/).filter(x=>x.length>=3),tb=clean(b).split(/\s+/).filter(x=>x.length>=3);if(!ta.length||!tb.length)return 0;
@@ -361,7 +361,7 @@ $('#moveType').onchange=()=>{renderMoveSelect();resetMoveAmount()};
 $('#moveQty').oninput=updateMovePreview;
 $$('[data-fraction]').forEach(b=>b.onclick=()=>{moveFraction=b.dataset.fraction==='other'?'other':Number(b.dataset.fraction);updateMovePreview();if(moveFraction==='other')$('#moveQty').focus()});
 $$('[data-base]').forEach(b=>b.onclick=()=>{moveBaseAll=b.dataset.base==='all';updateMovePreview()});
-$('#movementForm').onsubmit=async e=>{e.preventDefault();let pid=$('#moveProduct').value,p=product(pid),q=moveQuantity(),choice=$('#moveType').value,out=choice!=='adjustment_in',t=choice.startsWith('adjustment')?'adjustment':choice;if(!p)return;if(q<=0)return $('#moveFeedback').textContent='Escolha quanto saiu ou informe a quantidade.';const sendButton=e.target.querySelector('[type=submit]');if(sendButton.disabled)return;if(!cloudReady||!activeHousehold)return $('#moveFeedback').textContent='Nuvem indisponível. Faça login e confirme a residência.';if(out&&q>productBalance(pid)+1e-9)return $('#moveFeedback').textContent='Saldo insuficiente. Confira o estoque antes de registrar a saída.';let delta=out?-q:q;let row={household_id:activeHousehold,product_id:pid,movement_type:t,quantity_delta:delta,unit:p.unit,note:$('#moveNote').value||null,moved_at:$('#moveDate').value||today(),created_by:(await supabaseClient.auth.getUser()).data.user.id};sendButton.disabled=true;let error;try{({error}=await supabaseClient.from('stock_movements').insert(row))}catch(err){error=err}finally{sendButton.disabled=false}if(error)return $('#moveFeedback').textContent='Falha ao gravar na nuvem: '+error.message;addMovement(pid,delta,t,$('#moveDate').value,$('#moveNote').value);localStorage.setItem(KEY,JSON.stringify(db));e.target.reset();$('#moveDate').value=today();render();resetMoveAmount();$('#moveFeedback').textContent=`${out?'Saíram':'Entraram'} ${qtyText(q,p.unit)} de ${cleanProductName(p.name)}. ${productBalance(pid)<=1e-9?'Acabou.':`Ficam ${qtyText(productBalance(pid),p.unit)}.`}`;toast('Estoque atualizado.');};
+$('#movementForm').onsubmit=async e=>{e.preventDefault();let pid=$('#moveProduct').value,p=product(pid),q=moveQuantity(),choice=$('#moveType').value,out=choice!=='adjustment_in',t=choice.startsWith('adjustment')?'adjustment':choice;if(!p)return;if(q<=0)return $('#moveFeedback').textContent='Escolha quanto saiu ou informe a quantidade.';const sendButton=e.target.querySelector('[type=submit]');if(sendButton.disabled)return;const wasListed=!!listItemOf(pid);if(!cloudReady||!activeHousehold)return $('#moveFeedback').textContent='Nuvem indisponível. Faça login e confirme a residência.';if(out&&q>productBalance(pid)+1e-9)return $('#moveFeedback').textContent='Saldo insuficiente. Confira o estoque antes de registrar a saída.';let delta=out?-q:q;let row={household_id:activeHousehold,product_id:pid,movement_type:t,quantity_delta:delta,unit:p.unit,note:$('#moveNote').value||null,moved_at:$('#moveDate').value||today(),created_by:(await supabaseClient.auth.getUser()).data.user.id};sendButton.disabled=true;let error;try{({error}=await supabaseClient.from('stock_movements').insert(row))}catch(err){error=err}finally{sendButton.disabled=false}if(error)return $('#moveFeedback').textContent='Falha ao gravar na nuvem: '+error.message;addMovement(pid,delta,t,$('#moveDate').value,$('#moveNote').value);localStorage.setItem(KEY,JSON.stringify(db));e.target.reset();$('#moveDate').value=today();render();resetMoveAmount();$('#moveFeedback').textContent=`${out?'Saíram':'Entraram'} ${qtyText(q,p.unit)} de ${cleanProductName(p.name)}. ${productBalance(pid)<=1e-9?'Acabou.':`Ficam ${qtyText(productBalance(pid),p.unit)}.`}`;toast('Estoque atualizado.');await loadList();render();offerNoRestock($('#moveFeedback'),pid,wasListed)};
 // Mantém a lista de produtos das linhas já abertas igual ao catálogo atual.
 function refreshItemRows(){$$('#purchaseItems .it-product').forEach(s=>{const old=s.value;s.innerHTML='<option value="">Produto...</option>'+activeProducts().map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');if(old&&product(old)&&!product(old).archived)s.value=old})}
 function itemRow(){
@@ -409,8 +409,8 @@ $('#postPurchase').onclick=async()=>{
   const note=$('#purchaseNote').value.trim();resetPurchaseForm();
   let noteWarning='';
   if(note){const {error:noteError}=await supabaseClient.from('purchases').update({note}).eq('id',purchaseId).eq('household_id',activeHousehold);if(noteError){console.error(noteError);noteWarning=' A observação não foi salva: execute a migração v0.9.4 no Supabase.';}}
-  await loadCloudData();
-  $('#purchaseFeedback').textContent=`Compra de ${money(invoiceTotal)} gravada integralmente no Supabase. ${items.length} produto(s) adicionados ao estoque. ID: ${purchaseId}.${noteWarning}`;
+  await loadCloudData();const bought=await clearBoughtFromList(items.map(x=>x.product_id),date);
+  $('#purchaseFeedback').textContent=`Compra de ${money(invoiceTotal)} gravada integralmente no Supabase. ${items.length} produto(s) adicionados ao estoque.${bought?' A lista de compras foi atualizada.':''} ID: ${purchaseId}.${noteWarning}`;
   toast('Compra e movimentações gravadas na nuvem.');
  }catch(err){
   console.error('Falha transacional no registro da compra:',err);
@@ -829,9 +829,9 @@ function proposeStockOut(item,chosen){
   try{
    await loadCloudData();if(!cloudReady)throw new Error('sem conexão com a nuvem');
    if(q>productBalance(p.id)+1e-9){close();return silvinhoSays(`O estoque de ${name} mudou. Agora tem ${qtyText(productBalance(p.id),p.unit)}. Peça de novo.`)}
-   await insertStockOut(p,-q,item.loss?'loss':'consumption','Pelo Silvinho');close();await loadCloudData();
+   const wasListed=!!listItemOf(p.id);await insertStockOut(p,-q,item.loss?'loss':'consumption','Pelo Silvinho');close();await loadCloudData();
    const done=silvinhoSays(`Pronto, tirei ${qtyText(q,p.unit)} de ${name}. ${productBalance(p.id)<=1e-9?'Acabou.':`Restam ${qtyText(productBalance(p.id),p.unit)}.`}`);
-   const undo=document.createElement('button');undo.type='button';undo.className='text-btn';undo.textContent='Desfazer';done.append(undo);
+   const undo=document.createElement('button');undo.type='button';undo.className='text-btn';undo.textContent='Desfazer';done.append(undo);offerNoRestock(done,p.id,wasListed);
    undo.onclick=async()=>{if(undo.disabled)return;undo.disabled=true;try{await insertStockOut(p,q,'adjustment','Desfeito pelo Silvinho');undo.remove();await loadCloudData();silvinhoSays(`Desfeito. ${name} voltou para ${qtyText(productBalance(p.id),p.unit)}.`)}catch(err){undo.disabled=false;silvinhoSays('Não consegui desfazer: '+err.message)}};
    scrollSilvinho();
   }catch(err){console.error(err);yes.disabled=no.disabled=false;silvinhoSays('Não consegui tirar do estoque: '+err.message)}
@@ -846,6 +846,7 @@ async function handleSilvinho(text){
  appendSilvinhoMessage('user',text);const t=plainText(text).replace(/[^a-z ]/g,'').trim();
  if(pendingCard&&/^(sim|isso|pode|pode tirar|confirma|confirmar|tira|tirar|ok|certo)$/.test(t))return pendingCard.yes.click();
  if(pendingCard&&/^(nao|cancela|cancelar|deixa|nada)$/.test(t))return pendingCard.no.click();
+ const wish=parseListCommand(text);if(wish)return runListCommand(wish,text);
  if(/\b(adicion\w*|acrescent\w*|coloc\w*|bot(a|e|ar|ei))\b/.test(t)&&/\b(estoque|despensa)\b/.test(t))return silvinhoSays('Por enquanto eu só tiro do estoque. Para acrescentar, leia a nota da compra ou use Consumo, em “Ajuste: acrescentar”.');
  const command=parseStockCommand(text);
  if(command?.length)return runStockCommand(command);
@@ -853,23 +854,26 @@ async function handleSilvinho(text){
  await askSilvinho(text);scrollSilvinho();
 }
 const SpeechEngine=window.SpeechRecognition||window.webkitSpeechRecognition;let recognition=null;
-function setListening(on){const b=$('#silvinhoMic');b.classList.toggle('listening',on);b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',on?'Parar de ouvir':'Falar com o Silvinho');$('#silvinhoQuestion').placeholder=on?'Pode falar...':'Escreva aqui'}
-function toggleListening(){
+const VOICE={
+ silvinho:{mic:'#silvinhoMic',field:'#silvinhoQuestion',idle:'Escreva aqui',label:'Falar com o Silvinho',done:t=>{speakReplies=true;handleSilvinho(t)}},
+ list:{mic:'#listMic',field:'#listText',idle:'Ex.: leite, 2 kg de arroz',label:'Falar os itens da lista',done:t=>addSpokenToList(t,'voice')},
+};
+function setListening(on,v=VOICE.silvinho){const b=$(v.mic);b.classList.toggle('listening',on);b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',on?'Parar de ouvir':v.label);$(v.field).placeholder=on?'Pode falar...':v.idle}
+function toggleListening(v=VOICE.silvinho){
  if(recognition){recognition.stop();return}
- if(!SpeechEngine){$('#silvinhoQuestion').focus();return toast('Este navegador não ouve a voz. Use o microfone do teclado para ditar.')}
+ if(!SpeechEngine){$(v.field).focus();return toast('Este navegador não ouve a voz. Use o microfone do teclado para ditar.')}
  window.speechSynthesis?.cancel();const rec=new SpeechEngine();let heard='',failed='';recognition=rec;
  rec.lang='pt-BR';rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
- rec.onresult=e=>{heard=[...e.results].map(x=>x[0].transcript).join(' ').trim();$('#silvinhoQuestion').value=heard};
+ rec.onresult=e=>{heard=[...e.results].map(x=>x[0].transcript).join(' ').trim();$(v.field).value=heard};
  rec.onerror=e=>{failed=e.error};
  rec.onend=()=>{
-  recognition=null;setListening(false);$('#silvinhoQuestion').value='';
-  if(heard){speakReplies=true;handleSilvinho(heard);return}
-  if(failed==='aborted')return;
+  recognition=null;setListening(false,v);$(v.field).value='';if(failed==='aborted')return;
+  if(heard)return v.done(heard);
   toast(failed==='not-allowed'||failed==='service-not-allowed'?'O microfone está bloqueado. Libere nas permissões do site e toque de novo.':failed==='network'?'Sem conexão para entender a voz. Tente de novo ou escreva.':'Não ouvi nada. Toque no microfone e fale de novo.');
  };
- try{rec.start();setListening(true)}catch(err){recognition=null;setListening(false);toast('Não consegui abrir o microfone: '+err.message)}
+ try{rec.start();setListening(true,v)}catch(err){recognition=null;setListening(false,v);toast('Não consegui abrir o microfone: '+err.message)}
 }
-$('#silvinhoMic').onclick=toggleListening;
+$('#silvinhoMic').onclick=()=>toggleListening();$('#listMic').onclick=()=>toggleListening(VOICE.list);
 $('#silvinhoFab').onclick=()=>{page('silvinho');if(SpeechEngine)toggleListening();else $('#silvinhoQuestion').focus()};
 async function askSilvinho(question){
  if(!supabaseClient||!cloudReady||!activeHousehold){appendSilvinhoMessage('assistant','Para consultar seus registros, conecte-se ao Supabase, entre na sua conta e confirme a residência.');return;}
@@ -880,6 +884,197 @@ async function askSilvinho(question){
 }
 $('#silvinhoForm')?.addEventListener('submit',async e=>{e.preventDefault();const input=$('#silvinhoQuestion'),q=input.value.trim();if(!q)return;if(recognition){recognition.abort()}speakReplies=false;input.value='';$('#silvinhoSend').disabled=true;try{await handleSilvinho(q)}finally{$('#silvinhoSend').disabled=false}});
 $$('[data-silvinho-prompt]').forEach(b=>b.addEventListener('click',()=>{$('#silvinhoQuestion').value=b.dataset.silvinhoPrompt;$('#silvinhoForm').requestSubmit()}));
+
+// ===== Lista de compras =====
+// O banco põe na lista o que acabou (ou chegou ao mínimo) e tira o que foi comprado.
+let listReady=false,listBusy=false;
+async function loadList(){
+ if(!supabaseClient||!activeHousehold)return;
+ try{db.list=(await fetchAll('shopping_list_items','*')).map(x=>({id:x.id,product_id:x.product_id||null,name:x.name,quantity:num(x.quantity)||null,unit:x.unit||null,source:x.source,doubt:!!x.needs_review,checked:!!x.checked,created_at:x.created_at}));listReady=true;localStorage.setItem(KEY,JSON.stringify(db))}
+ catch(err){listReady=false;console.error('Lista de compras:',err)}
+}
+async function refreshList(){if(!cloudReady||cloudBusy)return;await loadList();renderList()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&document.body.dataset.page==='lista')refreshList()});
+// Produto unificado depois de entrar na lista: vale o que ficou ativo.
+function listProduct(it){const p=product(it.product_id);return p?.merged_into_id?product(p.merged_into_id)||p:p}
+function listItemOf(pid){return (db.list||[]).find(it=>it.product_id&&listProduct(it)?.id===pid)}
+function listName(it){return cleanProductName(listProduct(it)?.name||it.name)}
+const LINK_WORDS=['de','do','da','dos','das','com','sem','para','pra','em','ao'];
+// Itens comuns de mercado que o dicionário de segmentos não traz.
+const EVERYDAY='carne|carne de sol|costela|picanha|file|cerveja|vinho|cachaca|gelo|coca cola|guarana|energetico|achocolatado|granola|cereal|leite condensado|leite de coco|sorvete|bolo|rapadura|tapioca|goma|cuscuz|farofa|tempero|molho|pasta de dente|papel toalha|papel aluminio|papel filme|guardanapo|copo descartavel|alcool|sabao|sabao em barra|cloro|inseticida|fosforo|vela|pilha|lampada|fralda|lenco umedecido|algodao|cotonete|barbeador|racao|areia de gato|limao|morango|maracuja|acerola|caju|abacate|melao|kiwi|chuchu|repolho|vagem|jerimum|abobora|milho|batata|verdura|fruta|legume|linguica|calabresa|queijo ralado|catchup|oleo|vinagre|fermento|biscoito recheado|salgadinho|amendoim|castanha|refresco|rodo|balde|prestobarba|enxaguante bucal|creme de cabelo|hidratante|protetor solar'.split('|');
+const GROCERIES=(()=>{
+ const map=new Map(),put=(text,rank,sub,cat)=>{const k=wordStems(text).join(' ');if(!k)return;const old=map.get(k);if(!old||rank<old.rank)map.set(k,{rank,kinds:sub?[{sub,cat}]:[]});else if(old.rank===rank&&sub)old.kinds.push({sub,cat})};
+ for(const c of PRODUCT_DICTIONARY.categories)if(c.id!=='outros')for(const sub of c.subcategories){put(sub.name,0,sub.name,c.name);for(const a of sub.aliases||[]){put(a,1,sub.name,c.name);const head=a.trim().split(/[\s-]+/)[0];if(!['prato','minas','pano','produto'].includes(plainText(head)))put(head,2,sub.name,c.name)}}
+ for(const x of EVERYDAY){const hit=dictionarySuggest(x);put(x,3,hit?.subcategory.name,hit?.category.name)}
+ return map;
+})();
+// O item conhecido mais longo no começo do texto: "leite condensado" antes de "leite".
+function groceryAt(stems,at=0){for(let n=Math.min(4,stems.length-at);n>0;n--){const hit=GROCERIES.get(stems.slice(at,at+n).join(' '));if(hit)return {n,...hit}}return null}
+const sameWord=(word,key)=>word===key||(word.length>=4&&key.startsWith(word))||[['lv','lava'],['sab','sabao'],['desinf','desinfetante'],['amac','amaciante']].some(([a,b])=>word===a&&key===b);
+function listCandidates(name){
+ const keys=wordStems(name).filter(k=>!LINK_WORDS.includes(k));if(!keys.length)return [];
+ const kinds=groceryAt(wordStems(name))?.kinds||[];
+ return activeProducts().filter(p=>{
+  const words=wordStems(cleanProductName(p.name));if(!keys.every(k=>words.some(w=>sameWord(w,k))))return false;
+  if(keys.length===1&&(!sameWord(words[0]||'',keys[0])||words[1]==='de'))return false;// "queijo" e "pão" não são "pão de queijo"
+  return needsSegment(p)||!kinds.length||kinds.some(k=>k.sub===p.subcategory);// "água" não é "água sanitária"
+ });
+}
+const MODIFIERS=new Set(wordStems('integral desnatado semidesnatado condensado branco preto carioca verde vermelho amarelo doce salgado light diet zero grande pequeno medio liquido po barra ralado fatiado moido congelado fresco frances caseiro refinado cristal demerara mascavo higienico toalha aluminio filme dental sanitaria mineral gas lactose macio neutro tinto suave seco cheddar extra virgem parboilizado inglesa prata nanica pera gala fuji italiano maduro descartavel tradicional original'));
+const isNumberWord=w=>/^\d+([.,]\d+)?$/.test(w)||w in SPOKEN_NUMBERS;
+// Divide "arroz feijão 2 leites" mesmo sem vírgulas, a partir do que o app conhece.
+function splitSpoken(part){
+ const words=part.split(' ').filter(Boolean),plain=words.map(plainText),stems=plain.map(w=>wordStems(w)[0]||w),out=[];let cur=null;
+ const brands=new Set(activeProducts().flatMap(p=>wordStems(cleanProductName(p.name)).slice(1)));
+ const start=i=>{const n=groceryAt(stems,i)?.n||1;cur.words.push(...words.slice(i,i+n));cur.head=true;return i+n-1};
+ for(let i=0;i<words.length;i++){
+  const w=plain[i],after=cur?.head&&LINK_WORDS.includes(plain[i-1]);
+  if(isNumberWord(w)&&!after){out.push(cur={words:[words[i]],head:false});continue}
+  if(cur&&!cur.head){if(SPOKEN_UNITS[w]||LINK_WORDS.includes(w)||/^duzias?$/.test(w)||new RegExp(`^(${PACK_WORDS})$`).test(w))cur.words.push(words[i]);else i=start(i);continue}
+  if(!cur&&LINK_WORDS.includes(w))continue;
+  if(cur&&(after||LINK_WORDS.includes(w)||/^\d+([.,]\d+)?(kg|g|ml|l)$/.test(w)||((MODIFIERS.has(stems[i])||brands.has(stems[i]))&&!GROCERIES.has(stems[i])))){cur.words.push(words[i]);continue}
+  out.push(cur={words:[],head:false});i=start(i);
+ }
+ return out.map(x=>x.words.join(' '));
+}
+function spokenItem(text){
+ let t=text.trim(),qty=null,unit=null,m;const first=()=>plainText(t.split(' ')[0]||''),drop=()=>{t=t.split(' ').slice(1).join(' ')};
+ t=t.replace(/^(\d+(?:[.,]\d+)?)(kg|g|ml|l)\b/i,'$1 $2');
+ if(isNumberWord(first())){qty=SPOKEN_NUMBERS[first()]||Number(first().replace(',','.'));m=/^uma?$/.test(first());drop();
+  if(/^duzias?$/.test(first())){qty*=12;unit='un';drop()}else if(SPOKEN_UNITS[first()]){unit=SPOKEN_UNITS[first()];drop()}else if(m)qty=null}
+ else if(/^duzias?$/.test(first())){qty=12;unit='un';drop()}
+ if(new RegExp(`^(${PACK_WORDS})$`).test(first())&&LINK_WORDS.includes(plainText(t.split(' ')[1]||'')))drop();
+ while(LINK_WORDS.includes(first()))drop();
+ t=t.replace(/[.!?]+$/,'');for(;;){const last=t.split(' ').at(-1);if(t.includes(' ')&&LINK_WORDS.includes(plainText(last)))t=t.slice(0,-last.length).trim();else break}
+ return {name:t,quantity:qty>0?Math.round(qty*1000)/1000:null,unit:qty>0?unit||'un':null};
+}
+const LIST_FILLERS=/^(silvinho|por|favor|eu|a|o|os|as|gente|nos|voce|pode|poderia|preciso|precisamos|precisa|quero|queria|tenho|temos|tem|que|vamos|vou|ir|comprar|compra|compre|compro|adicion\w*|acrescent\w*|coloc\w*|coloqu\w*|bot(?:a|e|ar|ei)|poe|por|ponha|inclu\w*|anot\w*|falt(?:a|ou|am|ando)|esta|ta|tambem|ai|ah|hum|e|mais|de|do|da)$/;
+function parseShoppingText(text){
+ let words=String(text).normalize('NFC').replace(/\b(?:(?:n|d|pr)?a|à|para a) (?:minha |nossa )?lista(?: de compras?)?\b|\blista de compras?\b/gi,' ').replace(/(\d),(\d)/g,'$1.$2').replace(/(\d+|[a-zê]+) (litros?|quilos?|kg) e mei[oa]\b/gi,(all,n,u)=>{const v=Number(n)||SPOKEN_NUMBERS[plainText(n)];return v?`${v+.5} ${u}`:all}).replace(/[;\n]|\.(?=\s|$)/g,',').replace(/["“”!?:]/g,' ').replace(/,/g,' , ').replace(/\s+/g,' ').trim().split(' ');
+ while(words.length&&(words[0]===','||LIST_FILLERS.test(plainText(words[0]))))words.shift();
+ const parts=words.join(' ').split(/\s*,\s*(?:e\s+)?|\s+(?:e|mais)\s+/i).filter(x=>x.trim());let glued=false;const items=[];
+ for(const part of parts){
+  const pieces=splitSpoken(part);if(pieces.length>1)glued=true;
+  for(const x of pieces.map(spokenItem)){
+   if(!x.name){const last=items.at(-1);if(last&&x.quantity&&!last.quantity)Object.assign(last,{quantity:x.quantity,unit:x.unit});continue}
+   items.push(x);if(!groceryAt(wordStems(x.name))&&x.name.split(' ').length>2)glued=true;
+  }
+ }
+ return {items:items.slice(0,40),glued};
+}
+// Fala sem vírgulas: a IA separa melhor. Se ela falhar, vale a separação do app.
+async function understandList(text){
+ const local=parseShoppingText(text);if(!local.glued)return local.items;
+ try{
+  const {data:{session}}=await supabaseClient.auth.getSession(),stop=new AbortController(),timer=setTimeout(()=>stop.abort(),9000);
+  const res=await fetch(db.settings.url.replace(/\/$/,'')+'/functions/v1/lista-compras',{method:'POST',signal:stop.signal,headers:{'Content-Type':'application/json',apikey:db.settings.key,Authorization:'Bearer '+session.access_token},body:JSON.stringify({texto:text.slice(0,1000)})}).finally(()=>clearTimeout(timer));
+  if(!res.ok)throw new Error('HTTP '+res.status);
+  const said=new Set(wordStems(text)),items=(await res.json()).itens.map(x=>({name:String(x.nome||'').replace(/\s+/g,' ').trim().slice(0,120),quantity:x.quantidade>0?x.quantidade:null,unit:x.quantidade>0?x.unidade||'un':null}))
+   .filter(x=>x.name&&wordStems(x.name).every(w=>said.has(w)));// só o que foi dito
+  if(items.length)return items;
+ }catch(err){console.warn('Lista: usando a separação do app.',err)}
+ return local.items;
+}
+const sameListName=(a,b)=>wordStems(a).join(' ')===wordStems(b).join(' ');
+async function addItemsToList(items,source){
+ const out={added:[],already:[],doubts:[]},rows=[];
+ for(const x of items){
+  const found=x.product?[x.product]:listCandidates(x.name),p=found.length===1?found[0]:null,pending=rows.find(r=>p?r.product_id===p.id:!r.product_id&&sameListName(r.name,x.name));
+  const old=p?listItemOf(p.id):(db.list||[]).find(it=>!it.product_id&&sameListName(it.name,x.name));
+  if(pending){if(x.quantity)Object.assign(pending,{quantity:x.quantity,unit:x.unit});continue}
+  if(old){
+   if(x.quantity||old.checked){const change={checked:false,...(x.quantity?{quantity:x.quantity,unit:x.unit}:{})};const {error}=await supabaseClient.from('shopping_list_items').update(change).eq('id',old.id).eq('household_id',activeHousehold);if(error)throw error;Object.assign(old,change)}
+   out.already.push(listName(old));continue;
+  }
+  const name=(p?cleanProductName(p.name):x.name.charAt(0).toLocaleUpperCase('pt-BR')+x.name.slice(1)).slice(0,120),doubt=!p&&!found.length&&!groceryAt(wordStems(x.name));
+  rows.push({id:id(),household_id:activeHousehold,product_id:p?.id||null,name,quantity:x.quantity||null,unit:x.unit||null,source,needs_review:doubt});
+ }
+ if(rows.length){const {error}=await supabaseClient.from('shopping_list_items').insert(rows);if(error)throw error;for(const x of rows)(x.needs_review?out.doubts:out.added).push(x)}
+ await loadList();render();return out;
+}
+const joinNames=a=>a.length>1?`${a.slice(0,-1).join(', ')} e ${a.at(-1)}`:a[0]||'';
+function listSummary(o){
+ return [o.added.length&&`Coloquei na lista: ${joinNames(o.added.map(x=>x.name))}.`,o.already.length&&`Já ${o.already.length>1?'estavam':'estava'}: ${joinNames(o.already)}.`,o.doubts.length&&`Não conheço ${joinNames(o.doubts.map(x=>x.name))}. Mantenho na lista?`].filter(Boolean).join(' ')||'Não entendi nenhum item. Tente falar um de cada vez.';
+}
+const listProblem=()=>!cloudReady||!activeHousehold?'Entre na sua conta para usar a lista.':!listReady?'A lista ainda não foi criada no banco de dados.':'';
+async function addSpokenToList(text,source='manual'){
+ const say=t=>$('#listFeedback').textContent=t,problem=listProblem();if(problem)return say(problem);if(listBusy)return;
+ listBusy=true;$('#listAdd').disabled=true;say(`Entendi: “${text}”. Separando os itens...`);
+ try{say(listSummary(await addItemsToList(await understandList(text),source)))}
+ catch(err){console.error(err);$('#listText').value=text;say('Não consegui gravar na lista: '+err.message)}
+ finally{listBusy=false;$('#listAdd').disabled=false}
+}
+async function addProductsToList(products){
+ const problem=listProblem();if(problem)return toast(problem);
+ try{toast(listSummary(await addItemsToList(products.map(p=>({product:p,name:p.name})),'manual')))}catch(err){console.error(err);toast('Não consegui gravar na lista: '+err.message)}
+}
+async function changeListItems(items,change){
+ const ids=items.map(x=>x.id);if(!ids.length)return true;let q=supabaseClient.from('shopping_list_items');q=change?q.update(change):q.delete();
+ let error;try{({error}=await q.in('id',ids).eq('household_id',activeHousehold))}catch(err){error=err}
+ if(error){console.error(error);toast('Não consegui atualizar a lista: '+error.message);return false}
+ if(change)for(const it of items)Object.assign(it,'needs_review' in change?{doubt:change.needs_review}:change);else db.list=db.list.filter(x=>!ids.includes(x.id));
+ localStorage.setItem(KEY,JSON.stringify(db));render();return true;
+}
+let listUndo=null;
+async function removeListItems(items){
+ const rows=items.map(it=>({id:it.id,household_id:activeHousehold,product_id:it.product_id,name:it.name,quantity:it.quantity,unit:it.unit,source:it.source,needs_review:it.doubt,checked:it.checked,created_at:it.created_at})),text=items.length===1?`${listName(items[0])} saiu da lista.`:`${items.length} itens saíram da lista.`;
+ if(!await changeListItems(items))return false;listUndo=rows;const box=$('#listFeedback'),b=document.createElement('button');b.type='button';b.className='text-btn';b.textContent='Desfazer';box.textContent=text+' ';box.append(b);
+ b.onclick=async()=>{if(!listUndo)return;const back=listUndo;listUndo=null;b.disabled=true;const {error}=await supabaseClient.from('shopping_list_items').insert(back);box.textContent=error?'Não consegui desfazer: '+error.message:'';await loadList();render()};
+ return true;
+}
+function listGroup(it){const p=listProduct(it);return p&&!needsSegment(p)?p.category:groceryAt(wordStems(it.name))?.kinds[0]?.cat||'Outros'}
+function renderList(){
+ const problem=listProblem(),list=db.list||[],open=list.filter(x=>!x.doubt&&!x.checked),doubts=list.filter(x=>x.doubt),done=list.filter(x=>x.checked&&!x.doubt);
+ $('#listCount').textContent=problem?'':open.length?`${open.length} ${open.length===1?'item':'itens'} para comprar`:'';
+ const row=it=>`<li class="${it.checked?'done':''}"><label><input type="checkbox" data-list-check="${it.id}" ${it.checked?'checked':''}><span><strong>${esc(listName(it))}</strong>${it.quantity||it.source==='stock'?`<small>${esc([it.quantity?qtyText(it.quantity,it.unit||'un'):'',it.source==='stock'?(productBalance(listProduct(it)?.id)<=1e-9?'Acabou na despensa':'Está acabando'):''].filter(Boolean).join('. '))}</small>`:''}</span></label><button type="button" class="list-remove" data-list-remove="${it.id}" aria-label="Remover ${esc(listName(it))} da lista">×</button></li>`;
+ $('#listDoubts').hidden=!doubts.length;
+ $('#listDoubts').innerHTML=doubts.length?`<h2>Não reconheci</h2><p>Não estão nos seus produtos. Quer comprar mesmo assim?</p>${doubts.map(it=>`<div class="doubt-row"><strong>${esc(it.name)}</strong><button type="button" class="secondary" data-list-keep="${it.id}">Manter</button><button type="button" class="danger-outline" data-list-remove="${it.id}">Remover</button></div>`).join('')}`:'';
+ const groups=new Map();for(const it of open){const g=listGroup(it);groups.set(g,[...(groups.get(g)||[]),it])}
+ const order=PRODUCT_DICTIONARY.categories.map(c=>c.name),rank=g=>{const i=order.indexOf(g);return i<0?99:i};
+ $('#listOpen').innerHTML=problem?`<p class="empty">${esc(problem)}</p>`:open.length?[...groups].sort((a,b)=>rank(a[0])-rank(b[0])).map(([g,items])=>`<h3>${esc(g)}</h3><ul>${items.sort((a,b)=>listName(a).localeCompare(listName(b),'pt-BR')).map(row).join('')}</ul>`).join(''):doubts.length||done.length?'':'<p class="empty">Nada para comprar. Fale ou escreva um item; o que acabar na despensa entra aqui sozinho.</p>';
+ $('#listDone').hidden=!done.length;$('#listDone').innerHTML=done.length?`<div class="panel-head"><h3>No carrinho</h3><button type="button" class="text-btn" id="clearChecked">Tirar da lista</button></div><ul>${done.map(row).join('')}</ul><p class="muted">Ao ler a nota da compra, os produtos comprados saem da lista sozinhos.</p>`:'';
+ const missing=problem?[]:activeProducts().filter(p=>isMissing(p)&&!listItemOf(p.id));
+ $('#addMissing').hidden=!missing.length;$('#addMissing').textContent=missing.length===1?`Adicionar ${cleanProductName(missing[0].name)}, que está em falta`:`Adicionar ${missing.length} produtos em falta na despensa`;$('#addMissing').onclick=()=>addProductsToList(missing);
+ const get=x=>db.list.find(it=>it.id===x);
+ $$('[data-list-check]').forEach(x=>x.onchange=async()=>{const ok=await changeListItems([get(x.dataset.listCheck)],{checked:x.checked});if(!ok)renderList()});
+ $$('[data-list-remove]').forEach(b=>b.onclick=()=>{b.disabled=true;removeListItems([get(b.dataset.listRemove)]).then(ok=>{if(!ok)renderList()})});
+ $$('[data-list-keep]').forEach(b=>b.onclick=()=>{$('#listFeedback').textContent='';changeListItems([get(b.dataset.listKeep)],{needs_review:false})});
+ if(done.length)$('#clearChecked').onclick=()=>removeListItems(done);
+}
+$('#listForm').onsubmit=e=>{e.preventDefault();const text=$('#listText').value.trim();if(!text||listBusy)return;recognition?.abort();$('#listText').value='';addSpokenToList(text)};
+// Depois de uma saída: diz que foi para a lista e deixa recusar a reposição.
+function offerNoRestock(el,pid,wasListed){
+ const it=listItemOf(pid);if(!it||wasListed||it.source!=='stock')return;
+ const p=document.createElement('p'),b=document.createElement('button');p.className='restock-note';p.textContent='Foi para a lista de compras. ';b.type='button';b.className='text-btn';b.textContent='Não repor';p.append(b);el.append(p);
+ b.onclick=async()=>{b.disabled=true;const now=listItemOf(pid);if(!now||await changeListItems([now]))p.textContent='Não vai ser reposto.';else b.disabled=false};
+}
+// Itens genéricos ("arroz") não têm produto ligado: saem quando a nota traz um produto correspondente.
+async function clearBoughtFromList(productIds,date){
+ const before=new Set(productIds),items=(db.list||[]).filter(it=>!it.product_id&&dateKey(new Date(it.created_at))<=date&&listCandidates(it.name).some(p=>before.has(p.id)));
+ if(items.length)await changeListItems(items);return items.length;
+}
+function parseListCommand(text){
+ const t=plainText(text).replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim(),list=/\b(?:(?:n|d|pr)?a|minha|nossa) lista\b|\blista de compras?\b/.test(t),ask=/\?/.test(text)||/\b(o que|quais|qual|quanto|quantos|quantas|quando|onde|mostra|mostrar|ver|leia|ler)\b/.test(t);
+ if(ask)return /\bo que\b.*\bcomprar\b/.test(t)||(list&&!/\b(comprei|compramos|gastei|gastamos)\b/.test(t))?{action:'show'}:null;
+ if(list&&REMOVE_VERBS.test(t))return {action:'remove'};
+ if(list||/^(?:(?:silvinho|por favor|eu|preciso|precisamos|quero|tenho que|temos que|vamos|vou) )*(?:comprar|compre|compra(?! d[aeo]\b))\b/.test(t))return {action:t.replace(/\b(minha|nossa|a|na|lista|de|compras?|silvinho)\b/g,'').trim()?'add':'show'};
+ return null;
+}
+async function runListCommand(cmd,text){
+ const problem=listProblem();if(problem)return silvinhoSays(problem);const open=db.list.filter(x=>!x.doubt&&!x.checked);
+ if(cmd.action==='show')return silvinhoSays(open.length?`Para comprar: ${joinNames(open.map(x=>listName(x)+(x.quantity?` (${qtyText(x.quantity,x.unit||'un')})`:'')))}.`:'Sua lista de compras está vazia.');
+ try{
+  if(cmd.action==='remove'){
+   const {items}=parseShoppingText(plainText(text).replace(REMOVE_VERBS,' ')),gone=[],missed=[];
+   for(const x of items){const keys=wordStems(x.name).filter(k=>!LINK_WORDS.includes(k)),hits=db.list.filter(it=>!gone.includes(it)&&keys.every(k=>wordStems(listName(it)).some(w=>sameWord(w,k))));hits.length===1?gone.push(hits[0]):missed.push(hits.length?`Há mais de um ${x.name}; remova na tela Lista.`:`${x.name} não está na lista.`)}
+   if(gone.length&&!await changeListItems(gone))return silvinhoSays('Não consegui atualizar a lista.');
+   return silvinhoSays([gone.length&&`Tirei da lista: ${joinNames(gone.map(listName))}.`,...missed].filter(Boolean).join(' ')||'O que você quer tirar da lista?');
+  }
+  const o=await addItemsToList(await understandList(text),'voice'),el=silvinhoSays(listSummary(o));
+  for(const x of o.doubts){const box=document.createElement('div');box.className='silvinho-confirm list-doubt';box.innerHTML=`<p><b>${esc(x.name)}</b></p><div><button type="button" class="secondary">Manter</button><button type="button" class="danger-outline">Remover</button></div>`;const [keep,drop]=box.querySelectorAll('button'),act=async change=>{keep.disabled=drop.disabled=true;const it=db.list.find(y=>y.id===x.id);if(!it||await changeListItems([it],change)){box.innerHTML=`<p>${esc(x.name)} ${change?'ficou na lista':'saiu da lista'}.</p>`}else keep.disabled=drop.disabled=false};keep.onclick=()=>act({needs_review:false});drop.onclick=()=>act(null);el.append(box)}
+  scrollSilvinho();
+ }catch(err){console.error(err);silvinhoSays('Não consegui gravar na lista: '+err.message)}
+}
 
 $('#settingsForm').onsubmit=e=>{e.preventDefault();db.settings=withDefaultSettings({url:$('#sbUrl').value.trim().replace(/\/$/,''),key:$('#sbKey').value.trim(),aiEndpoint:$('#aiEndpoint').value.trim()});save();$('#settingsFeedback').textContent='Configurações salvas neste navegador. A autenticação ficará disponível após validar a conexão.';initSupabase();toast('Configurações salvas.');};
 let supabaseClient=null;
@@ -942,7 +1137,7 @@ async function fetchAll(table,columns,orderBy){
   all.push(...data);
  }
 }
-async function loadCloudData(){if(!supabaseClient||!activeHousehold)return;cloudBusy=true;try{const [pr,pu,mv]=await Promise.all([fetchAll('products','*'),fetchAll('purchases','*,purchase_items(*)','purchased_at'),fetchAll('stock_movements','*','moved_at')]);db.products=pr.map(x=>({id:x.id,name:x.name,brand:x.brand||'',category:x.category,subcategory:x.subcategory||'',categoryStatus:x.category_status||'pending',categorySource:x.category_source||'legacy',unit:x.base_unit,pack_size:Number(x.pack_size),pack_unit:x.pack_unit,min:Number(x.min_stock),barcode:x.barcode||'',archived:!!x.archived_at,archived_at:x.archived_at||null,merged_into_id:x.merged_into_id||null}));db.purchases=pu.map(x=>({id:x.id,market:x.market_name,date:x.purchased_at,total:Number(x.invoice_total),note:x.note||'',items:(x.purchase_items||[]).map(i=>({product_id:i.product_id,quantity:Number(i.normalized_quantity),unit:i.base_unit,count:Number(i.package_count),content:Number(i.content_per_package),content_unit:i.content_unit,description:i.description_original||'',unit_price:Number(i.unit_price),total:Number(i.line_total)}))}));db.movements=mv.map(x=>({id:x.id,product_id:x.product_id,delta:Number(x.quantity_delta),type:x.movement_type,date:x.moved_at,note:x.note||'',price:Number(x.unit_cost||0),market:x.market_name||''}));localStorage.setItem(KEY,JSON.stringify(db));cloudReady=true;render();$('#householdFeedback').textContent+=' Dados sincronizados com o Supabase.';}catch(err){cloudReady=false;$('#householdFeedback').textContent='Residência encontrada, mas falhou a sincronização: '+err.message;console.error(err);}finally{cloudBusy=false;}}
+async function loadCloudData(){if(!supabaseClient||!activeHousehold)return;cloudBusy=true;try{const [pr,pu,mv]=await Promise.all([fetchAll('products','*'),fetchAll('purchases','*,purchase_items(*)','purchased_at'),fetchAll('stock_movements','*','moved_at')]);db.products=pr.map(x=>({id:x.id,name:x.name,brand:x.brand||'',category:x.category,subcategory:x.subcategory||'',categoryStatus:x.category_status||'pending',categorySource:x.category_source||'legacy',unit:x.base_unit,pack_size:Number(x.pack_size),pack_unit:x.pack_unit,min:Number(x.min_stock),barcode:x.barcode||'',archived:!!x.archived_at,archived_at:x.archived_at||null,merged_into_id:x.merged_into_id||null}));db.purchases=pu.map(x=>({id:x.id,market:x.market_name,date:x.purchased_at,total:Number(x.invoice_total),note:x.note||'',items:(x.purchase_items||[]).map(i=>({product_id:i.product_id,quantity:Number(i.normalized_quantity),unit:i.base_unit,count:Number(i.package_count),content:Number(i.content_per_package),content_unit:i.content_unit,description:i.description_original||'',unit_price:Number(i.unit_price),total:Number(i.line_total)}))}));db.movements=mv.map(x=>({id:x.id,product_id:x.product_id,delta:Number(x.quantity_delta),type:x.movement_type,date:x.moved_at,note:x.note||'',price:Number(x.unit_cost||0),market:x.market_name||''}));await loadList();localStorage.setItem(KEY,JSON.stringify(db));cloudReady=true;render();$('#householdFeedback').textContent+=' Dados sincronizados com o Supabase.';}catch(err){cloudReady=false;$('#householdFeedback').textContent='Residência encontrada, mas falhou a sincronização: '+err.message;console.error(err);}finally{cloudBusy=false;}}
 
 $('#loginForm').onsubmit=async e=>{
  e.preventDefault();

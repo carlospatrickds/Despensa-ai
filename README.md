@@ -1,4 +1,4 @@
-Versão do aplicativo: 1.4.0 | Endpoint hyper-processor: 0.7.6
+Versão do aplicativo: 1.5.0 | Endpoint hyper-processor: 0.7.6
 
 # Despensa — Controle inteligente de compras e estoque (MVP 0.4)
 
@@ -174,3 +174,12 @@ Painel mensal com seleção de competência e Kanban semanal de compras registra
 - Em Produtos, **Editar** muda nome, segmento, tamanho da embalagem e aviso de estoque.
 - Memória: o texto do cupom de cada compra fica ligado ao produto. Se o texto se repetir, mesmo com uma ou duas letras diferentes, o produto é reconhecido com o nome corrigido. Números diferentes (1L e 2L) nunca são confundidos.
 - Não exige migração nem publicação de funções.
+
+
+## Versão 1.5.0 — lista de compras
+
+- Tela **Lista**, compartilhada pela residência. O que acaba ou chega ao mínimo entra sozinho; cada item pode ser removido.
+- Itens por voz ou texto: “comprar água, macarrão, arroz”. O que não está nos produtos nem no dicionário (ex.: “carro”) fica em destaque, para manter ou remover.
+- O Silvinho também entende “comprar arroz e leite”, “tirar leite da lista” e “o que preciso comprar?”.
+- Ao lançar uma nota, os produtos comprados saem da lista. Nota com data anterior ao pedido não mexe nele.
+- **Exige** `supabase/migration_lista_compras_v1_5_0.sql`. A função `lista-compras` (usa `OPENAI_API_KEY`) separa falas sem vírgulas; sem ela, o app separa sozinho.

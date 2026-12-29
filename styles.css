@@ -245,7 +245,16 @@ hr{margin:24px 0;border:0;border-top:1px solid var(--line)}
 .silvinho-fab{position:fixed;right:24px;bottom:24px;z-index:28;width:68px;height:68px;padding:0;border:3px solid var(--yellow);border-radius:50%;background:var(--indigo);cursor:pointer;box-shadow:0 6px 18px #1f1e6b55}
 .silvinho-fab img{width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:50% 22%}
 .silvinho-fab .ic{position:absolute;right:-7px;bottom:-5px;width:28px;height:28px;padding:5px;border-radius:50%;background:var(--yellow);color:var(--ink)}
-body:is([data-page=silvinho],[data-page=notas],[data-page=settings]) .silvinho-fab,.menu-open .silvinho-fab{display:none}
+.list-form{display:flex;align-items:center;gap:10px}.list-form input{flex:1;min-width:0;height:50px;padding:0 13px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface)}.list-form+.muted{margin-top:10px}
+.list-doubts{background:var(--warn-bg);border:2px solid var(--yellow)}.doubt-row{display:flex;align-items:center;gap:8px;padding-top:12px}.doubt-row strong{flex:1;min-width:0;overflow-wrap:anywhere}
+.shopping-list h3{margin:20px 0 2px;font:700 14px var(--body);letter-spacing:0;color:var(--muted)}.shopping-list #listOpen>h3:first-child{margin-top:0}
+.shopping-list ul{margin:0;padding:0;list-style:none}.shopping-list li{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+.shopping-list label{display:flex;flex:1;min-width:0;align-items:center;gap:14px;min-height:54px;padding:8px 0;cursor:pointer}.shopping-list label strong,.shopping-list label small{display:block;overflow-wrap:anywhere}.shopping-list label small{color:var(--muted);font-size:14px;font-weight:400}
+.shopping-list input[type=checkbox]{flex:none;width:24px;height:24px;margin:0;accent-color:var(--indigo)}.shopping-list li.done strong{color:var(--muted);text-decoration:line-through;font-weight:500}
+.list-remove{flex:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:var(--muted);font:400 24px/1 var(--body);cursor:pointer}.list-remove:hover{background:var(--bg);color:var(--bad)}
+.shopping-list #addMissing{margin-top:14px;text-align:left}.shopping-list #listDone{margin-top:22px}.shopping-list #listDone h3{margin:0}.shopping-list #listDone .muted{margin-top:12px}
+.restock-note{margin-top:6px}.silvinho-message .restock-note .text-btn{display:inline}
+body:is([data-page=silvinho],[data-page=lista],[data-page=notas],[data-page=settings]) .silvinho-fab,.menu-open .silvinho-fab{display:none}
 .toast{position:fixed;right:24px;bottom:24px;z-index:60;max-width:min(420px,calc(100vw - 32px));padding:14px 18px;border-radius:10px;background:var(--ink);color:#fff;font-size:15px;opacity:0;visibility:hidden;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1;visibility:visible}
 
@@ -292,3 +301,4 @@ body:is([data-page=silvinho],[data-page=notas],[data-page=settings]) .silvinho-f
   .toast{right:16px;left:16px;bottom:calc(84px + env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+@media(max-width:560px){.list-form{flex-wrap:wrap}.list-form input{order:-1;flex:1 0 100%}.list-form .primary{flex:1;min-height:50px}}
