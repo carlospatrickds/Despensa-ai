@@ -1,4 +1,4 @@
-// Despensa-ai v1.6.1 — redesign: gastos em forma de cupom fiscal
+// Despensa-ai v1.6.2 — redesign: gastos em forma de cupom fiscal
 // Script clássico com defer: permite abrir por Live Server e também evita
 // o bloqueio de módulos ES quando o usuário abre index.html diretamente.
 window.addEventListener('error', (event) => {
@@ -648,7 +648,7 @@ async function fillPurchaseWithAi(){
  finally{clearTimeout(timer);aiRequestController=null;button.disabled=false}
 }
 $('#buyFill').onclick=fillPurchaseWithAi;$('#aiTotal').addEventListener('input',()=>{if(pendingAiExtraction)pendingAiExtraction.autoTotal=false});
-$('#goManual').onclick=()=>{if($('#purchasePanel').hidden)return toast('Termine ou descarte a conferência aberta.');$('#purchasePanel').scrollIntoView({behavior:'smooth',block:'start'});$('#buyText').focus({preventScroll:true})};
+$('#goManual').onclick=()=>{if($('#purchasePanel').hidden)return toast('Termine ou descarte a conferência aberta.');$('#dictation').scrollIntoView({behavior:'smooth',block:'start'})};
 let aiReviewState=[];let aiReviewIndex=0;let aiSummaryConfirmed=false;
 function aiMoney(v){return Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
 function aiSum(){return aiReviewState.filter(x=>!x.canceled).reduce((a,x)=>a+Number(x.line||0),0)}
@@ -957,7 +957,7 @@ const VOICE={
  list:{hold:true,status:'#listFeedback',box:'#listForm',mic:'#listMic',field:'#listText',idle:'Ex.: leite, 2 kg de arroz',label:'Falar os itens da lista',done:t=>addSpokenToList(t,'voice')},
  buy:{hold:true,status:'#buyStatus',box:'#buyControls',mic:'#buyMic',field:'#buyText',idle:'Ex.: 2 leites 10 reais, arroz de 5 quilos 28,90, meio quilo de queijo 22',label:'Falar os itens comprados',append:true,done:()=>{}},
 };
-function setListening(on,v=VOICE.silvinho){const b=$(v.mic);b.classList.toggle('listening',on);b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',on?'Parar de ouvir':v.label);$(v.field).placeholder=on?'Pode falar...':v.idle;if(v.hold){$(v.field).readOnly=on;$(v.status).textContent='';$(v.box).classList.toggle('recording',on);showPaused(v,false)}}
+function setListening(on,v=VOICE.silvinho){const b=$(v.mic);b.classList.toggle('listening',on);b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',on?'Parar de ouvir':v.label);$(v.field).placeholder=on?'Pode falar...':v.idle;if(v.hold){$(v.field).readOnly=on;$(v.status).textContent='';$(v.box).classList.toggle('recording',on);$(v.box).querySelector('.voice-controls').hidden=!on;showPaused(v,false)}}
 function showPaused(v,paused,why=''){const box=$(v.box);box.classList.toggle('paused',paused);box.querySelector('[data-voice=pause]').textContent=paused?'Continuar':'Pausar';box.querySelector('.voice-state').textContent=paused?why||'Pausado':'Gravando...'}
 // Junta os trechos entre pausas. "2 quilos de" + "arroz" é o mesmo item, então não leva vírgula.
 function joinSpeech(a,b){return !a||!b?a||b:/(^|\s)(de|do|da|com|sem|por|a|e|\d+|uma?|dois|duas|tr[eê]s|meio|meia|reais|quilos?|litros?|pacotes?)$/i.test(a)&&!/(^|\s)reais$/i.test(a)&&!/\d$/.test(a)?`${a} ${b}`:`${a}, ${b}`}

@@ -1,4 +1,4 @@
-Versão do aplicativo: 1.6.1 | Endpoint hyper-processor: 0.7.6
+Versão do aplicativo: 1.6.2 | Endpoint hyper-processor: 0.7.6
 
 # Despensa — Controle inteligente de compras e estoque (MVP 0.4)
 
@@ -204,3 +204,9 @@ Painel mensal com seleção de competência e Kanban semanal de compras registra
 
 - Na lista e na compra ditada: começar, **Pausar**, **Continuar** e **Finalizar**. O app religa o reconhecimento entre os silêncios.
 - Sem internet, troca de aplicativo ou 2 minutos de silêncio viram pausa, sem perder o texto. O Silvinho continua com uma fala por vez.
+
+
+## Versão 1.6.2
+
+- `index.html` pede `styles.css`, `app.js` e o dicionário com `?v=versão`: **troque esse número a cada publicação**, senão o celular pode misturar arquivos novos e antigos.
+- “Falar ou digitar” não abre mais o teclado sozinho.

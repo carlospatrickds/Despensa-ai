@@ -180,7 +180,7 @@ button.upload-card{border:0;font:inherit;text-align:left}.upload-card.main-uploa
 .voice-controls{display:none}.recording>.voice-controls{display:flex;flex:1 1 100%;flex-wrap:wrap;align-items:center;gap:10px}.recording>.mic-btn,.recording>#listAdd,.recording>#buyFill{display:none}
 .voice-state{display:flex;flex:1 0 100%;align-items:center;gap:9px;font-weight:600}.voice-state::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--bad);animation:rec 1.2s ease-in-out infinite}.paused .voice-state::before{background:var(--muted);animation:none}
 .voice-controls button{flex:1;min-height:50px}@keyframes rec{50%{opacity:.25}}@media(prefers-reduced-motion:reduce){.voice-state::before{animation:none}}
-.dictation{margin-top:14px;padding:16px;border-radius:12px;background:var(--bg)}.dictation label{display:block;font-weight:600}
+.dictation{scroll-margin-top:calc(var(--top) + 14px);margin-top:14px;padding:16px;border-radius:12px;background:var(--bg)}.dictation label{display:block;font-weight:600}
 .dictation textarea{display:block;width:100%;margin-top:8px;padding:12px 13px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);resize:vertical}
 .dictation-actions{display:flex;align-items:center;gap:10px;margin:10px 0}.dictation-actions .primary{flex:1;min-height:50px}.manual-title{margin:22px 0 0}
 .photo-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px}
