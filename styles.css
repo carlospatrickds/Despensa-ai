@@ -169,3 +169,5 @@ button:disabled{cursor:not-allowed;filter:grayscale(.2)}
 .silvinho-message.assistant tbody tr:last-child td{border-bottom:0}
 .silvinho-message.assistant tbody tr:nth-child(even){background:#fcfaf7}
 @media(max-width:620px){.silvinho-message.assistant table{font-size:.88em}.silvinho-message.assistant th,.silvinho-message.assistant td{padding:8px}}
+/* v0.9.4 — os balões de dica ficavam fora da tela e alargavam a página no celular */
+@media(max-width:620px){[data-tooltip]::before,[data-tooltip]::after{display:none!important}}

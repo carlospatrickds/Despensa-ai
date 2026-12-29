@@ -1,4 +1,4 @@
-Versão do aplicativo: 0.8.4 | Endpoint hyper-processor: 0.7.6
+Versão do aplicativo: 0.9.4 | Endpoint hyper-processor: 0.7.6
 
 # Despensa — Controle inteligente de compras e estoque (MVP 0.4)
 
@@ -15,7 +15,7 @@ Versão do aplicativo: 0.8.4 | Endpoint hyper-processor: 0.7.6
 - Edge Function de exemplo para análise de imagens por IA.
 
 ## Limitações conhecidas desta entrega
-1. O frontend opera em modo local (localStorage) até a conexão real com Supabase ser implementada e configurada.
+1. Cadastrar produtos, compras e movimentações exige login e residência no Supabase; o localStorage guarda apenas uma cópia para consulta.
 2. O upload de PDF é reconhecido pela interface, mas a extração automática de PDF ainda precisa de pipeline de renderização/OCR.
 3. A função de IA é um esqueleto para imagens; precisa ser implantada e testada no projeto Supabase. A resposta da IA ainda não é convertida automaticamente em itens da compra nesta versão.
 4. A aplicação não possui autenticação/tela de residência nesta primeira entrega.
@@ -40,7 +40,7 @@ Publique os arquivos `index.html`, `styles.css`, `app.js`, `manifest.webmanifest
 5. **A sincronização de dados ainda não está ligada nesta versão**: o schema está preparado, mas é necessário implementar o adaptador de persistência/autenticação antes de usar como base compartilhada.
 
 ## Configurar IA
-1. Implante a função `supabase/functions/analisar-nota`.
+1. Implante a função `supabase/functions/hyper-processor`.
 2. Configure `OPENAI_API_KEY` como secret da Edge Function.
 3. Informe o endpoint da função em Conexões.
 4. Nesta etapa a função analisa imagens. Para PDF, adicionar conversão de páginas em imagens/OCR e controle de tamanho.
@@ -84,3 +84,20 @@ O JavaScript principal agora é carregado como script clássico com `defer`, nã
 ## Versão 0.8.5
 
 Painel mensal com seleção de competência e Kanban semanal de compras registradas. Consulte `README_v0.8.5_PAINEL_MENSAL_KANBAN.md`.
+
+
+## Versão 0.9.4 — correções
+
+- Compra: o formulário é limpo após gravar e uma compra igual pede confirmação.
+- Compra: novo campo **Total pago**, que preserva descontos.
+- Compra: unidades sem conversão (ex.: produto em kg e item em ml) são recusadas.
+- Compra: a observação é salva e cada compra pode ser excluída no Painel de compras (exige a migração abaixo).
+- Estoque: o app lê todas as movimentações, sem o corte de 1.000 linhas.
+- Estoque: ajuste para acrescentar ou retirar; mínimo 0 não gera aviso de reposição.
+- Datas seguem o horário do aparelho.
+- A função antiga `analisar-nota` foi removida do projeto; use `hyper-processor`.
+- `create_household` foi incluída no `schema.sql`.
+
+**Banco existente:** revise e execute `supabase/migration_correcoes_v0_9_4.sql`.
+
+**Instalação nova:** execute, nesta ordem, `schema.sql` e as migrações v0.5.1, v0.8.3, v0.9.0, dicionário v1.1 e v0.9.4.
