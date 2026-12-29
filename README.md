@@ -1,4 +1,4 @@
-Versão do aplicativo: 1.3.0 | Endpoint hyper-processor: 0.7.6
+Versão do aplicativo: 1.4.0 | Endpoint hyper-processor: 0.7.6
 
 # Despensa — Controle inteligente de compras e estoque (MVP 0.4)
 
@@ -165,4 +165,12 @@ Painel mensal com seleção de competência e Kanban semanal de compras registra
 - Com mais de uma embalagem, a fração vale para uma; dá para trocar para o total. Com uma ou menos, vale para o que resta.
 - Nas saídas, a lista mostra só o que tem em estoque, com o saldo.
 - O Silvinho entende “usei metade do leite”, “um terço do arroz”, “1/4 do queijo”.
+- Não exige migração nem publicação de funções.
+
+
+## Versão 1.4.0 — nomes corretos
+
+- Na conferência, o nome dos itens novos é editável na própria lista. Leituras com dúvida pedem **Confira o nome**.
+- Em Produtos, **Editar** muda nome, segmento, tamanho da embalagem e aviso de estoque.
+- Memória: o texto do cupom de cada compra fica ligado ao produto. Se o texto se repetir, mesmo com uma ou duas letras diferentes, o produto é reconhecido com o nome corrigido. Números diferentes (1L e 2L) nunca são confundidos.
 - Não exige migração nem publicação de funções.

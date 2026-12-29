@@ -165,6 +165,9 @@ td small{color:var(--muted)}
 .fraction-options button{min-height:52px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:700 16px var(--body);cursor:pointer}
 .fraction-options button:hover{border-color:var(--indigo)}.fraction-options button[aria-pressed=true]{border-color:var(--yellow);background:var(--yellow)}
 .move-preview{grid-column:1/-1;padding:13px 16px;border-radius:10px;background:var(--indigo-soft);font-size:16px}
+.product-editor{width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:22px;border:0;border-radius:16px;background:var(--surface);color:var(--ink)}
+.product-editor .form-grid{align-items:end}.ai-name-hint{margin-top:14px}
+.product-editor::backdrop{background:#1c1b3399}.product-editor .form-grid{margin-top:0}.product-editor h2,.product-editor .full{grid-column:1/-1}
 .photo-editor{scroll-margin-top:calc(var(--top) + 14px)}
 .photo-editor canvas{display:block;width:auto;max-width:100%;max-height:58vh;margin:16px auto;border-radius:10px;background:var(--bg)}
 .photo-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px}
@@ -172,11 +175,14 @@ td small{color:var(--muted)}
 #aiSummaryCount{margin:16px 0}
 .ai-progress{display:grid;gap:8px;margin-top:18px}.ai-progress span{display:block;height:8px;width:0;background:var(--ok);transition:width .25s}
 .ai-list{display:grid;gap:0;margin:12px 0 18px;border-top:2px dashed var(--line)}
-.ai-row{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;padding:13px 0;border:0;border-bottom:2px dashed var(--line);background:none;color:var(--ink);font:400 15px/1.4 var(--body);text-align:left;cursor:pointer}
-.ai-row span{min-width:0}.ai-row strong{display:block;overflow-wrap:anywhere}.ai-row small{color:var(--muted);font-size:14px;margin-right:9px}
-.ai-row em{display:inline-block;padding:1px 9px;border-radius:99px;background:var(--indigo-soft);color:var(--indigo);font-size:13px;font-style:normal;font-weight:600}
+.ai-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 14px;padding:12px 0;border-bottom:2px dashed var(--line)}
+.ai-row>strong{overflow-wrap:anywhere}.ai-row>b{font-variant-numeric:tabular-nums}
+.ai-name{width:100%;min-width:0;height:42px;padding:0 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);font-weight:700;text-overflow:ellipsis}
+.ai-name:focus{border-color:var(--indigo);outline:2px solid var(--indigo);outline-offset:-1px}.ai-row.attention .ai-name{border-color:var(--yellow);background:var(--warn-bg)}
+.ai-row-open{display:flex;flex-wrap:wrap;align-items:center;gap:4px 9px;min-height:36px;padding:0;border:0;background:none;color:var(--ink);font:400 14px var(--body);text-align:left;cursor:pointer}
+.ai-row small{color:var(--muted);font-size:14px}.ai-row-open small:first-child{text-decoration:underline;text-underline-offset:3px;text-decoration-color:#5d607866}.ai-raw{flex-basis:100%}
+.ai-row em{padding:1px 9px;border-radius:99px;background:var(--indigo-soft);color:var(--indigo);font-size:13px;font-style:normal;font-weight:600}
 .ai-row.done em{background:var(--ok-bg);color:var(--ok)}.ai-row.attention em{background:var(--warn-bg);color:var(--warn)}
-.ai-row b{flex:none;font-variant-numeric:tabular-nums}
 .ai-accept{width:100%;min-height:56px;font-size:17px}.ai-list-hint{margin:12px 0;text-align:center}
 .ai-product-card{padding:18px;border:2px solid var(--indigo);border-radius:14px}
 .ai-card-heading{display:flex;justify-content:space-between;gap:14px;margin-bottom:6px}.ai-card-heading small{color:var(--muted);font-size:14px}
@@ -279,6 +285,7 @@ body:is([data-page=silvinho],[data-page=notas],[data-page=settings]) .silvinho-f
   #page-estoque tr{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:4px 14px;padding:14px 0;border-bottom:1px solid var(--line)}
   #page-estoque td{padding:0;border:0}#page-estoque td:first-child{grid-column:1/-1;overflow-wrap:anywhere}#page-estoque td:first-child br{display:none}#page-estoque td:last-child{justify-self:end}
   .silvinho-messages{max-height:none;padding:16px}.silvinho-message{max-width:92%}.silvinho-prompts,.silvinho-input-row{padding-inline:16px}
+  .product-editor .form-grid{grid-template-columns:1fr 1fr}
   .fraction-options{grid-template-columns:repeat(3,minmax(0,1fr))}
   .silvinho-fab{right:14px;bottom:calc(84px + env(safe-area-inset-bottom));width:60px;height:60px}.main{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
   .silvinho-input-row .primary{padding:0 14px}

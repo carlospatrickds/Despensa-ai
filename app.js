@@ -1,4 +1,4 @@
-// Despensa-ai v1.3.0 — redesign: gastos em forma de cupom fiscal
+// Despensa-ai v1.4.0 — redesign: gastos em forma de cupom fiscal
 // Script clássico com defer: permite abrir por Live Server e também evita
 // o bloqueio de módulos ES quando o usuário abre index.html diretamente.
 window.addEventListener('error', (event) => {
@@ -191,6 +191,40 @@ function renderSpending(){
  box.innerHTML=data.segments.map((s,n)=>`<details class="spend-segment" data-segment="${esc(s.id)}" ${openSegments.has(s.id)||(n===0&&!openSegments.size)?'open':''}><summary><span class="spend-name">${esc(s.name)}</span><span class="spend-value">${money(s.spent)} <small>${Math.round(s.spent/(data.itemsTotal||1)*100)}%</small></span><span class="bar-track"><span class="bar-fill" style="width:${s.spent/max*100}%"></span></span></summary>${s.groups.map(g=>groupRow(g,false)).join('')}</details>`).join('')+gapRow;
  $$('#spendList details').forEach(d=>d.querySelector('summary').onclick=()=>{const id=d.dataset.segment;if(!openSegments.size)$$('#spendList details[open]').forEach(x=>openSegments.add(x.dataset.segment));if(d.open)openSegments.delete(id);else openSegments.add(id);if(!openSegments.size)openSegments.add('')});
 }
+// ===== Editar produto =====
+const SIZE_IN_NAME=/\s*(?:\d+\s*x\s*)?\d+(?:[.,]\d+)?\s*(?:kgs?|grs?|g|mls?|lts?|litros?|l)\b/i;
+let editingProduct=null;
+function openProductEditor(pid){
+ const p=product(pid);if(!p)return;editingProduct=pid;const size=parseSize(p.name),cat=PRODUCT_DICTIONARY.categories.find(c=>c.name===p.category),sub=cat?.subcategories.find(x=>x.name===p.subcategory);
+ $('#editName').value=cleanProductName(p.name);$('#editSegment').innerHTML=segmentOptions(sub?`${cat.id}/${sub.id}`:'');
+ $('#editSize').value=size&&!size.multi?size.raw:'';$('#editSizeUnit').value=size&&!size.multi?size.unit:['L','ml'].includes(p.unit)?'ml':'g';$('#editMin').value=num(p.min);$('#editMinUnit').textContent=`(${p.unit})`;
+ $('#editFeedback').textContent='';$('#productEditor').showModal();
+}
+// O tamanho fica no nome (ex.: "AGUA CRYSTAL 500ML"): é dele que saem os litros e quilos dos Gastos e do Silvinho.
+function nameWithSize(name,size,unit){
+ const base=name.replace(/\s+/g,' ').trim();if(!(size>0))return base;const label=`${String(size).replace('.',',')}${unit.toUpperCase()}`;
+ return parseSize(base)?base.replace(SIZE_IN_NAME,' '+label).replace(/\s+/g,' ').trim():`${base} ${label}`;
+}
+async function saveProductEdit(){
+ const p=product(editingProduct);if(!p)return;const say=t=>$('#editFeedback').textContent=t;
+ if(!cloudReady||!supabaseClient)return say('Entre na sua conta antes de salvar.');
+ const typed=$('#editName').value.trim(),size=num($('#editSize').value),unit=$('#editSizeUnit').value,min=num($('#editMin').value),segment=$('#editSegment').value;
+ if(!typed)return say('Informe o nome.');if(size<0||min<0)return say('Use números positivos.');
+ if(size>0&&p.unit!=='un'&&normalizedQuantity(p,1,size,unit)===null)return say(`Este produto é controlado em ${p.unit}. Informe o tamanho em ${['kg','g'].includes(p.unit)?'kg ou g':'L ou ml'}.`);
+ const name=nameWithSize(typed,size,unit).slice(0,120),twin=activeProducts().find(x=>x.id!==p.id&&receiptText(x.name)===receiptText(name));
+ if(twin)return say(`Já existe “${cleanProductName(twin.name)}”. Para juntar os dois, use Unificar.`);
+ const change={name,min_stock:min};
+ if(segment){const [cid,sid]=segment.split('/');Object.assign(change,{category:dictionaryCategory(cid).name,subcategory:dictionarySubcategoryName(cid,sid),category_status:'confirmed',category_source:'manual'})}
+ if(size>0&&p.unit!=='un')Object.assign(change,{pack_size:size,pack_unit:unit});
+ const button=$('#saveEdit');button.disabled=true;
+ try{
+  const {error}=await supabaseClient.from('products').update(change).eq('id',p.id).eq('household_id',activeHousehold);if(error)throw error;
+  p.name=name;p.min=min;if(segment){p.category=change.category;p.subcategory=change.subcategory;p.categoryStatus='confirmed'}if(change.pack_size){p.pack_size=size;p.pack_unit=unit}
+  localStorage.setItem(KEY,JSON.stringify(db));$('#productEditor').close();render();toast('Produto atualizado.');
+ }catch(err){console.error(err);say('Não consegui salvar: '+err.message)}finally{button.disabled=false}
+}
+$('#productEditorForm').onsubmit=e=>{e.preventDefault();saveProductEdit()};
+$('#cancelEdit').onclick=()=>$('#productEditor').close();
 // Segmentos: produtos sem subcategoria ainda não foram classificados de verdade.
 const classifyExtra=new Set();
 function needsSegment(p){return !p.subcategory||segmentId(p.category)==='outros'}
@@ -271,11 +305,11 @@ function renderProductList(){
  const rows=active.map(p=>{
   const candidates=active.filter(x=>x.id!==p.id&&x.unit===p.unit).map(x=>({p:x,score:Math.max(productSimilarity(p.name,x.name),productSimilarity((p.name+' '+p.brand),(x.name+' '+x.brand)))})).filter(x=>x.score>=.72).sort((a,b)=>b.score-a.score);
   const hint=candidates.length?`<small class="duplicate-hint">Possível duplicidade: ${esc(candidates[0].p.name)} (${Math.round(candidates[0].score*100)}% de semelhança)</small>`:'';
-  return `<div class="product-manager-row"><div class="product-manager-main"><strong>${esc(cleanProductName(p.name))}</strong><small>${esc(needsSegment(p)?'Sem segmento':p.subcategory+', '+p.category)}${p.brand?'. '+esc(p.brand):''}</small><small>Em estoque: ${displayQty(productBalance(p.id),p.unit)}</small>${hint}</div><div class="product-manager-actions"><button type="button" class="secondary" data-segment-edit="${p.id}">Segmento</button><button type="button" class="secondary" data-merge="${p.id}">Unificar</button><button type="button" class="danger-outline" data-archive="${p.id}">Arquivar</button></div></div>`;
+  return `<div class="product-manager-row"><div class="product-manager-main"><strong>${esc(cleanProductName(p.name))}</strong><small>${esc(needsSegment(p)?'Sem segmento':p.subcategory+', '+p.category)}${p.brand?'. '+esc(p.brand):''}</small><small>Em estoque: ${displayQty(productBalance(p.id),p.unit)}</small>${hint}</div><div class="product-manager-actions"><button type="button" class="secondary" data-edit="${p.id}">Editar</button><button type="button" class="secondary" data-merge="${p.id}">Unificar</button><button type="button" class="danger-outline" data-archive="${p.id}">Arquivar</button></div></div>`;
  }).join('');
  const old=archived.map(p=>`<div class="product-manager-row archived-product"><div class="product-manager-main"><strong>${esc(p.name)}</strong><small>Arquivado${p.merged_into_id?' · unificado com '+esc(product(p.merged_into_id)?.name||'produto ativo'):''}</small></div><div class="product-manager-actions"><button type="button" class="secondary" data-restore="${p.id}" ${p.merged_into_id?'disabled':''}>Reativar</button></div></div>`).join('');
  $('#productList').innerHTML=(rows||'<div class="empty">Nenhum produto ativo.</div>')+(archived.length?`<details class="archived-products"><summary>Produtos arquivados (${archived.length})</summary>${old}</details>`:'');
- $$('[data-segment-edit]').forEach(b=>b.onclick=()=>{classifyExtra.add(b.dataset.segmentEdit);renderClassify();goClassify()});
+ $$('[data-edit]').forEach(b=>b.onclick=()=>openProductEditor(b.dataset.edit));
  $$('[data-merge]').forEach(b=>b.onclick=()=>mergeCatalogProduct(b.dataset.merge));
  $$('[data-archive]').forEach(b=>b.onclick=()=>archiveCatalogProduct(b.dataset.archive));
  $$('[data-restore]').forEach(b=>b.onclick=()=>restoreCatalogProduct(b.dataset.restore));
@@ -423,6 +457,28 @@ function normalizeAiUnit(value){const u=String(value||'').trim().toLowerCase().r
 function normalizeAiDate(value){const s=String(value||'').trim();if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);const m=s.match(/^(\d{2})[\/.](\d{2})[\/.](\d{4})$/);return m?`${m[3]}-${m[2]}-${m[1]}`:s.slice(0,10)}
 function findExtraction(payload){let x=payload;for(let i=0;i<6&&x&&typeof x==='object';i++){if(Array.isArray(x.items)||Array.isArray(x.itens)||Array.isArray(x.products)||Array.isArray(x.produtos)||Array.isArray(x.line_items))return x;x=firstValue(x,['leitura','data','dados','result','resultado','extraction','extracao','extracted','extracted_data','nota_fiscal','invoice','nota'],null)}return x||payload||{}}
 function normalizeAiResult(payload){const d=findExtraction(payload)||{};const rawItems=firstValue(d,['produtos','items','itens','products','line_items'],[]);return {merchant:String(firstValue(d,['estabelecimento','merchant','establishment','market','store','mercado','emitente','razao_social'],'')||''),date:normalizeAiDate(firstValue(d,['data_compra','date','purchase_date','issue_date','data','data_emissao'],'')),total:parseAiNumber(firstValue(d,['valor_total','invoice_total','total','total_amount','total_nota','valor_a_pagar'],0)),items:(Array.isArray(rawItems)?rawItems:[]).map(i=>{const quantity=parseAiNumber(firstValue(i,['quantidade','quantity_packages','package_count','packages','quantidade_embalagens','qCom'],1),1);const explicitContent=firstValue(i,['content_per_package','package_size','content','conteudo_embalagem','peso','volume'],null);const unit=normalizeAiUnit(firstValue(i,['unidade','content_unit','unit','uCom'],'un'));const content=parseAiNumber(explicitContent,1);const confidence=firstValue(i,['confidence','ai_confidence','confianca'],firstValue(d,['confianca_leitura'],''));return {description:String(firstValue(i,['descricao_original','nome_normalizado','description_original','description','name','product_name','descricao','produto','xProd'],'')||''),brand:String(firstValue(i,['marca','brand'],'')||''),count:quantity>0?quantity:1,content:content>0?content:1,unit,price:parseAiNumber(firstValue(i,['preco_unitario','unit_price','price','valor_unitario','vUnCom'],0)),line:parseAiNumber(firstValue(i,['valor_total','line_total','total','total_item','vProd'],0)),confidence:typeof confidence==='number'?confidence:(confidence==='alta'?0.95:confidence==='media'?0.7:confidence==='baixa'?0.4:0)}})}}
+// ===== Memória de nomes =====
+// Cada compra guarda o texto original do cupom ligado ao produto. Se o cupom repetir o texto, o produto já é conhecido.
+function receiptText(v){return cleanProductName(String(v||'').replace(/\[EDITADO[^\]]*\]/gi,' ')).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
+function editDistance(a,b){
+ let row=Array.from({length:b.length+1},(_,i)=>i);
+ for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(row[j]+1,next[j-1]+1,row[j-1]+(a[i-1]===b[j-1]?0:1));row=next}
+ return row[b.length];
+}
+// Tolera uma ou duas letras trocadas pela leitura ("N. FOODS" e "M. FOODS"), nunca números diferentes.
+function sameReceiptText(a,b){
+ if(a===b)return true;const size=Math.max(a.length,b.length);if(size<10||a.replace(/\D/g,'')!==b.replace(/\D/g,''))return false;
+ return editDistance(a,b)<=(size>=18?2:1);
+}
+function rememberedProduct(text){
+ const target=receiptText(text);if(!target)return null;let close=null;
+ for(const buy of db.purchases)for(const i of buy.items||[]){
+  const seen=receiptText(i.description),p=seen?product(i.product_id):null;if(!p||p.archived)continue;
+  if(seen===target)return p;if(!close&&sameReceiptText(seen,target))close=p;
+ }
+ if(close)return close;
+ const named=activeProducts().filter(p=>sameReceiptText(receiptText(p.name),target));return named.length===1?named[0]:null;
+}
 function matchProduct(item, priorConfirmed=[]){
  const clean=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
   .replace(/\b(codigo|cod|ref)\s*:?\s*[a-z0-9-]+/g,' ')
@@ -430,6 +486,7 @@ function matchProduct(item, priorConfirmed=[]){
   .replace(/[^a-z0-9]+/g,' ').replace(/\s+/g,' ').trim();
  const tokens=s=>clean(s).split(' ').filter(t=>t.length>=3&&!/^\d+$/.test(t));
  const target=clean(item.description);if(!target)return null;
+ const remembered=rememberedProduct(item.description);if(remembered)return remembered;
  const candidates=activeProducts();
  const exact=candidates.find(p=>clean(p.name)===target);if(exact)return exact;
  const prior=priorConfirmed.find(x=>x.confirmed&&!x.canceled&&x.pid&&clean(x.description)===target);
@@ -541,23 +598,23 @@ function renderAiStep(){
  if(aiFocus&&(aiFocus.confirmed||aiFocus.canceled))aiFocus=null;
  const pending=aiFocus||active.find(x=>!x.confirmed);
  // Com itens prontos para aceitar em lote, o cartão individual só abre quando a pessoa toca em um item.
- if(pending&&!aiFocus&&!$('#acceptAllAi').hidden){$('#aiItemCard').innerHTML='<p class="muted ai-list-hint">Toque em um item para corrigir ou cancelar.</p>';$('#aiProgress').textContent=`${active.filter(x=>x.confirmed).length} de ${active.length} itens aceitos`;$('#aiProgressBar').style.width=`${active.filter(x=>x.confirmed).length/active.length*100}%`;$('#applyAi').textContent='Continuar';updateAiTotalCheck();return;}
+ if(pending&&!aiFocus&&!$('#acceptAllAi').hidden){$('#aiItemCard').innerHTML='<p class="muted ai-list-hint">Toque na quantidade para mudar valores ou cancelar um item.</p>';$('#aiProgress').textContent=`${active.filter(x=>x.confirmed).length} de ${active.length} itens aceitos`;$('#aiProgressBar').style.width=`${active.filter(x=>x.confirmed).length/active.length*100}%`;$('#applyAi').textContent='Continuar';updateAiTotalCheck();return;}
  if(!pending){
   const confirmed=active.length,canceled=aiReviewState.filter(x=>x.canceled).length;
-  $('#aiProgress').textContent=`Conferência concluída · ${confirmed} confirmados · ${canceled} cancelados`;
+  $('#aiProgress').textContent=`${confirmed} ${confirmed===1?'item aceito':'itens aceitos'}`;
   $('#aiProgressBar').style.width='100%';
   $('#aiItemCard').innerHTML=`<section class="ai-completion-state" role="status" aria-live="polite"><div class="ai-completion-icon" aria-hidden="true">✓</div><h2>Itens conferidos</h2><div class="ai-completion-stats"><span><strong>${confirmed}</strong>Confirmados</span><span><strong>${canceled}</strong>Cancelados</span></div><button type="button" class="primary ai-completion-button" id="continueReview">Continuar</button></section>`;
   $('#applyAi').disabled=false;$('#applyAi').textContent='Continuar';
   $('#aiList').hidden=true;$('#continueReview').onclick=()=>$('#applyAi').click();
   updateAiTotalCheck();return;
  }
- $('#applyAi').textContent='Finalizar revisão e preparar compra';
+ $('#applyAi').textContent='Continuar';
  let current=pending;aiReviewIndex=current.i;const it=current;if(!it.pid){const learned=matchProduct(it,aiReviewState.filter(x=>x!==it&&x.confirmed&&!x.canceled));if(learned)it.pid=learned.id;}
- const guess=defaultCategory(it.description);
+ const guess=defaultCategory(itemName(it));
  const opts=activeProducts().map(p=>`<option value="${p.id}" ${it.pid===p.id?'selected':''}>${esc(p.name)}${p.brand?' — '+esc(p.brand):''}</option>`).join('');
  $('#aiProgress').textContent=`Item ${active.findIndex(x=>x.i===it.i)+1} de ${active.length} · ${active.filter(x=>x.confirmed).length} confirmados`;
  $('#aiProgressBar').style.width=`${active.filter(x=>x.confirmed).length/active.length*100}%`;
- $('#aiItemCard').innerHTML=`<article class="ai-product-card ai-enter"><div class="ai-card-heading"><div><small>Na nota</small><h3>${esc(it.description||'Produto sem descrição')}</h3></div><span class="ai-status-tag ${it.edited?'edited':it.confirmed?'confirmed':'pending'}">${it.edited?'Editado':it.confirmed?'Confirmado':it.pid?'Aguardando confirmação':'Produto não identificado'}</span></div><p class="muted">${it.brand?'Marca identificada: '+esc(it.brand)+' · ':''}${it.confidence?`Confiança da leitura: ${(it.confidence*100).toFixed(0)}%`:'Confira os dados extraídos.'}</p><div class="ai-edit-grid"><label>Produto do catálogo<select id="stepProduct"><option value="">Selecione um produto existente…</option>${opts}</select></label><label>Quantidade<input id="stepCount" type="number" min="0.001" step="0.001" value="${it.count}"></label><label>Conteúdo por embalagem<input id="stepContent" type="number" min="0.001" step="0.001" value="${it.content}"></label><label>Unidade<select id="stepUnit">${['kg','g','L','ml','un'].map(u=>`<option ${it.unit===u?'selected':''}>${u}</option>`).join('')}</select></label><label>Preço unitário (R$)<input id="stepPrice" type="number" min="0" step="0.01" value="${Number(it.price||0).toFixed(2)}"></label><label>Valor total do item (R$)<input id="stepLine" type="number" min="0" step="0.01" value="${Number(it.line||0).toFixed(2)}"></label></div><div class="ai-new-product"><button type="button" class="text-btn" id="toggleNewProduct">＋ ${it.pid?'Cadastrar outro produto':'Criar este produto no catálogo'}</button><div id="newProductFields" ${it.pid?'hidden':''}><div class="ai-edit-grid"><label>Nome do produto<input id="newProductName" value="${esc(cleanProductName(it.description))}" maxlength="120"></label><label>Marca (opcional)<input id="newProductBrand" value="${esc(it.brand||'')}" maxlength="80"></label><label>Categoria<select id="newProductCategory">${dictionaryCategoryOptions(guess.cat)}</select></label><label>Subcategoria<select id="newProductSubcategory">${dictionarySubcategoryOptions(guess.cat,guess.sub)}</select></label><label>Unidade base<select id="newProductUnit"><option value="un" ${it.unit==='un'?'selected':''}>unidade</option><option value="kg" ${it.unit==='kg'?'selected':''}>kg</option><option value="g" ${it.unit==='g'?'selected':''}>g</option><option value="L" ${it.unit==='L'?'selected':''}>L</option><option value="ml" ${it.unit==='ml'?'selected':''}>ml</option></select></label></div><button type="button" class="primary" id="saveNewProduct">Cadastrar produto e confirmar item</button><p class="muted">A descrição da nota será usada como nome inicial. Você poderá editar o nome, marca e categoria. O cadastro não lança estoque; a entrada ocorrerá somente quando a compra for finalizada.</p></div></div><div class="ai-card-total">Valor deste item: <strong>${aiMoney(it.line)}</strong></div><div class="ai-card-actions"><button type="button" class="danger-outline" id="cancelStepItem">Cancelar item</button><button type="button" class="primary" id="confirmStepItem">${it.confirmed?'Confirmado ✓':'Confirmar item'}</button></div></article>`;
+ $('#aiItemCard').innerHTML=`<article class="ai-product-card ai-enter"><div class="ai-card-heading"><div><small>Na nota</small><h3>${esc(it.description||'Produto sem descrição')}</h3></div><span class="ai-status-tag ${it.edited?'edited':it.confirmed?'confirmed':'pending'}">${it.edited?'Editado':it.confirmed?'Confirmado':it.pid?'Aguardando confirmação':'Produto não identificado'}</span></div><p class="muted">${it.brand?'Marca identificada: '+esc(it.brand)+' · ':''}${it.confidence?`Confiança da leitura: ${(it.confidence*100).toFixed(0)}%`:'Confira os dados extraídos.'}</p><div class="ai-edit-grid"><label>Produto do catálogo<select id="stepProduct"><option value="">Selecione um produto existente…</option>${opts}</select></label><label>Quantidade<input id="stepCount" type="number" min="0.001" step="0.001" value="${it.count}"></label><label>Conteúdo por embalagem<input id="stepContent" type="number" min="0.001" step="0.001" value="${it.content}"></label><label>Unidade<select id="stepUnit">${['kg','g','L','ml','un'].map(u=>`<option ${it.unit===u?'selected':''}>${u}</option>`).join('')}</select></label><label>Preço unitário (R$)<input id="stepPrice" type="number" min="0" step="0.01" value="${Number(it.price||0).toFixed(2)}"></label><label>Valor total do item (R$)<input id="stepLine" type="number" min="0" step="0.01" value="${Number(it.line||0).toFixed(2)}"></label></div><div class="ai-new-product"><button type="button" class="text-btn" id="toggleNewProduct">＋ ${it.pid?'Cadastrar outro produto':'Criar este produto no catálogo'}</button><div id="newProductFields" ${it.pid?'hidden':''}><div class="ai-edit-grid"><label>Nome do produto<input id="newProductName" value="${esc(itemName(it))}" maxlength="120"></label><label>Marca (opcional)<input id="newProductBrand" value="${esc(it.brand||'')}" maxlength="80"></label><label>Categoria<select id="newProductCategory">${dictionaryCategoryOptions(guess.cat)}</select></label><label>Subcategoria<select id="newProductSubcategory">${dictionarySubcategoryOptions(guess.cat,guess.sub)}</select></label><label>Unidade base<select id="newProductUnit"><option value="un" ${it.unit==='un'?'selected':''}>unidade</option><option value="kg" ${it.unit==='kg'?'selected':''}>kg</option><option value="g" ${it.unit==='g'?'selected':''}>g</option><option value="L" ${it.unit==='L'?'selected':''}>L</option><option value="ml" ${it.unit==='ml'?'selected':''}>ml</option></select></label></div><button type="button" class="primary" id="saveNewProduct">Cadastrar produto e confirmar item</button><p class="muted">A descrição da nota será usada como nome inicial. Você poderá editar o nome, marca e categoria. O cadastro não lança estoque; a entrada ocorrerá somente quando a compra for finalizada.</p></div></div><div class="ai-card-total">Valor deste item: <strong>${aiMoney(it.line)}</strong></div><div class="ai-card-actions"><button type="button" class="danger-outline" id="cancelStepItem">Cancelar item</button><button type="button" class="primary" id="confirmStepItem">${it.confirmed?'Confirmado ✓':'Confirmar item'}</button></div></article>`;
  const readFields=()=>{it.pid=$('#stepProduct').value;it.count=parseAiNumber($('#stepCount').value,0);it.content=parseAiNumber($('#stepContent').value,0);it.unit=$('#stepUnit').value;it.price=parseAiNumber($('#stepPrice').value,0);it.line=parseAiNumber($('#stepLine').value,0);};
  $('#stepProduct').addEventListener('change',()=>{readFields();it.edited=true;it.confirmed=false;updateAiTotalCheck()});
  ['stepCount','stepContent','stepUnit','stepPrice','stepLine'].forEach(id=>$('#'+id).addEventListener('change',()=>{readFields();it.edited=true;it.confirmed=false;updateAiTotalCheck()}));
@@ -580,22 +637,32 @@ function aiIssue(it){
  if(!(it.count>0&&it.content>0))return 'Confira a quantidade';
  if(!(it.line>0))return 'Confira o valor';
  if(lineMismatch(it)&&!it.edited)return 'Quantidade × preço não bate';
- if(it.confidence&&it.confidence<.6)return 'Leitura incerta';
  const p=it.pid?product(it.pid):null;
  if(p)return normalizedQuantity(p,it.count,it.content,it.unit)===null?`Informe o conteúdo em ${['kg','g'].includes(p.unit)?'kg ou g':'L ou ml'}`:'';
- const name=cleanProductName(it.description);if(!name)return 'Informe o nome';
+ const name=itemName(it);if(!name)return 'Informe o nome';
+ if(nameDoubt(it))return 'Confira o nome';
  const like=activeProducts().find(x=>productSimilarity(name,x.name)>=.72);return like?`Parecido com “${cleanProductName(like.name)}”`:'';
 }
+// Nome que será usado no cadastro; o texto lido no cupom (it.description) fica guardado para a memória.
+function itemName(it){return it.name||cleanProductName(it.description)}
+function nameDoubt(it){return !it.name&&!it.nameOk&&!!it.confidence&&it.confidence<.9}
 function rematchAi(it){
- if(!it.pid&&!it.confirmed)it.pid=matchProduct(it,aiReviewState.filter(x=>x!==it&&x.confirmed&&!x.canceled))?.id||'';
+ if(!it.pid&&!it.confirmed){const others=aiReviewState.filter(x=>x!==it&&x.confirmed&&!x.canceled),twin=others.find(x=>x.pid&&x.description===it.description);it.pid=twin?.pid||matchProduct(it.name?{...it,description:it.name}:it,others)?.id||''}
  // Bebida já cadastrada (ex.: garrafa de 500 ml) e nota sem o tamanho: usa a embalagem do cadastro.
  const p=it.pid&&!it.confirmed?product(it.pid):null;if(p&&['L','ml'].includes(p.unit)&&it.unit==='un'&&it.content===1&&['L','ml'].includes(p.pack_unit)&&num(p.pack_size)>0){it.content=num(p.pack_size);it.unit=p.pack_unit}
 }
 function renderAiList(){
  const list=aiReviewState.filter(x=>!x.canceled);list.forEach(rematchAi);
- $('#aiList').innerHTML=list.map(it=>{const p=it.pid?product(it.pid):null,issue=it.confirmed?'':aiIssue(it),g=defaultCategory(it.description),seg=p?.subcategory||(p?.category)||(g.sub?dictionarySubcategoryName(g.cat,g.sub):'Sem segmento');
-  return `<button type="button" class="ai-row ${it.confirmed?'done':issue?'attention':''}" data-ai-row="${aiReviewState.indexOf(it)}"><span><strong>${esc(cleanProductName(p?.name||it.description))}</strong><small>${Number(it.count).toLocaleString('pt-BR')} × ${Number(it.content).toLocaleString('pt-BR')} ${esc(it.unit)}</small><em>${esc(issue||(it.confirmed?'Aceito':p?seg:'Novo em '+seg))}</em></span><b>${aiMoney(it.line)}</b></button>`}).join('');
+ $('#aiList').innerHTML=list.map(it=>{
+  const p=it.pid?product(it.pid):null,issue=it.confirmed?'':aiIssue(it),g=defaultCategory(itemName(it)),seg=p?(needsSegment(p)?'Sem segmento':p.subcategory):(g.sub?dictionarySubcategoryName(g.cat,g.sub):'Sem segmento'),n=aiReviewState.indexOf(it);
+  const known=p&&receiptText(p.name)!==receiptText(it.description),editable=!p&&!it.confirmed;
+  const title=editable?`<input class="ai-name" data-ai-name="${n}" value="${esc(itemName(it))}" maxlength="120" aria-label="Nome do produto" autocomplete="off">`:`<strong>${esc(cleanProductName(p?.name||itemName(it)))}</strong>`;
+  return `<div class="ai-row ${it.confirmed?'done':issue?'attention':''}">${title}<b>${aiMoney(it.line)}</b><button type="button" class="ai-row-open" data-ai-row="${n}"><small>${Number(it.count).toLocaleString('pt-BR')} × ${Number(it.content).toLocaleString('pt-BR')} ${esc(it.unit)}</small><em>${esc(issue||(it.confirmed?'Aceito':p?seg:'Novo em '+seg))}</em>${known?`<small class="ai-raw">No cupom: ${esc(cleanProductName(it.description))}</small>`:''}</button>${editable&&issue==='Confira o nome'?`<button type="button" class="text-btn" data-ai-name-ok="${n}">Está certo</button>`:''}</div>`}).join('');
  $$('[data-ai-row]').forEach(b=>b.onclick=()=>{const it=aiReviewState[Number(b.dataset.aiRow)];it.confirmed=false;aiFocus=it;renderAiStep();$('#aiItemCard').scrollIntoView({behavior:'smooth',block:'center'})});
+ // Corrigir um nome vale para as linhas iguais do mesmo cupom.
+ const twins=it=>aiReviewState.filter(x=>x.description===it.description&&!x.confirmed);
+ $$('[data-ai-name]').forEach(x=>{x.onchange=()=>{const it=aiReviewState[Number(x.dataset.aiName)],value=x.value.replace(/\s+/g,' ').trim();if(!value){x.value=itemName(it);return toast('O nome não pode ficar vazio.')}for(const t of twins(it)){t.name=value===cleanProductName(t.description)?'':value;t.nameOk=true;t.pid=''}renderAiStep()};x.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();x.blur()}}});
+ $$('[data-ai-name-ok]').forEach(b=>b.onclick=()=>{for(const t of twins(aiReviewState[Number(b.dataset.aiNameOk)]))t.nameOk=true;renderAiStep()});
  const ready=list.filter(x=>!x.confirmed&&!aiIssue(x)).length,button=$('#acceptAllAi');button.hidden=!ready;button.textContent=ready===list.length?`Aceitar os ${ready} itens`:`Aceitar ${ready} ${ready===1?'item':'itens'} sem pendência`;
 }
 async function acceptAllAi(){
@@ -606,8 +673,8 @@ async function acceptAllAi(){
   for(const it of aiReviewState){
    if(it.canceled||it.confirmed)continue;rematchAi(it);if(aiIssue(it))continue;
    if(!it.pid){
-    const g=defaultCategory(it.description),cat=dictionaryCategory(g.cat),sub=g.sub?dictionarySubcategoryName(g.cat,g.sub):'';
-    const p={id:id(),name:cleanProductName(it.description).slice(0,120),brand:it.brand||'',category:cat?.name||'Outros',subcategory:sub,categoryStatus:sub?'suggested':'pending',categorySource:'ai',unit:it.unit,pack_size:it.content,pack_unit:it.unit,min:0,barcode:''};
+    const g=defaultCategory(itemName(it)),cat=dictionaryCategory(g.cat),sub=g.sub?dictionarySubcategoryName(g.cat,g.sub):'';
+    const p={id:id(),name:itemName(it).slice(0,120),brand:it.brand||'',category:cat?.name||'Outros',subcategory:sub,categoryStatus:sub?'suggested':'pending',categorySource:'ai',unit:it.unit,pack_size:it.content,pack_unit:it.unit,min:0,barcode:''};
     const {error}=await supabaseClient.from('products').insert({id:p.id,household_id:activeHousehold,name:p.name,brand:p.brand||null,category:p.category,subcategory:p.subcategory||null,category_status:p.categoryStatus,category_source:'ai',base_unit:p.unit,pack_size:p.pack_size,pack_unit:p.pack_unit,min_stock:0,barcode:null});
     if(error)throw error;
     db.products.push(p);it.pid=p.id;created++;

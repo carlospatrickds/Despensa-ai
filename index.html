@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="application-version" content="1.3.0">
+<meta name="application-version" content="1.4.0">
 <meta name="theme-color" content="#2b2a8c"><meta name="description" content="Controle inteligente de compras, estoque e consumo doméstico">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="assets/icone.svg" type="image/svg+xml"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:wght@400;500;600;700&display=swap"><link rel="stylesheet" href="styles.css">
 <title>Despensa — Compras & Estoque</title>
@@ -86,6 +86,7 @@
   </section>
   <section id="aiItemReview" class="ai-item-review" hidden>
    <div class="ai-progress"><strong id="aiProgress">Item 1 de 1</strong><span id="aiProgressBar"></span></div>
+   <p class="muted ai-name-hint">Passe o olho nos nomes. Se algum estiver errado, toque nele e corrija.</p>
    <div id="aiList" class="ai-list"></div>
    <button class="primary ai-accept" type="button" id="acceptAllAi">Aceitar todos</button>
    <div id="aiItemCard"></div>
@@ -135,7 +136,7 @@
 </section>
 
 <section class="page" id="page-produtos">
- <div class="page-head"><div><h1>Produtos</h1><p class="muted">Defina segmentos, junte cadastros repetidos e arquive o que não usa mais.</p></div></div>
+ <div class="page-head"><div><h1>Produtos</h1><p class="muted">Corrija nomes e tamanhos, junte cadastros repetidos e arquive o que não usa mais.</p></div></div>
  <article class="panel"><h2>Cadastrar produto</h2><form id="productForm" class="form-grid">
   <label>Nome do produto<input id="pName" required placeholder="Ex.: Leite integral"></label>
   <label>Marca<input id="pBrand" placeholder="Marca (opcional)"></label>
@@ -183,9 +184,20 @@
  <article class="panel"><h2>Segurança e privacidade</h2><ul class="security-list"><li>Chaves secretas de IA devem ficar em função de servidor, nunca no navegador.</li><li>Use políticas RLS no Supabase para separar os dados de cada residência.</li><li>O documento original deve ser preservado para conferência.</li><li>A IA deve sugerir itens; o usuário confirma antes de lançar no estoque.</li></ul></article>
  <article class="panel"><h2>Dados deste dispositivo</h2><p class="muted">A versão inicial mantém uma cópia local para testes. Exporte seus dados antes de limpar o navegador.</p><button class="danger-outline" id="clearData">Apagar dados locais</button></article>
 </section>
-<footer>Despensa v1.3.0</footer>
+<footer>Despensa v1.4.0</footer>
 </main></div>
 <button type="button" class="silvinho-fab" id="silvinhoFab" aria-label="Falar com o Silvinho"><img src="assets/silvinho.webp" alt=""><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></button>
+<dialog class="product-editor" id="productEditor" aria-labelledby="editTitle"><form id="productEditorForm" class="form-grid">
+ <h2 id="editTitle">Editar produto</h2>
+ <label class="full">Nome<input id="editName" maxlength="120" required></label>
+ <label class="full">Segmento<select id="editSegment"></select></label>
+ <label>Tamanho da embalagem<input id="editSize" type="number" inputmode="decimal" min="0" step="any" placeholder="Ex.: 500"></label>
+ <label>Medida<select id="editSizeUnit"><option value="ml">ml</option><option value="L">L</option><option value="g">g</option><option value="kg">kg</option></select></label>
+ <label class="full"><span>Avisar quando restar <span id="editMinUnit"></span></span><input id="editMin" type="number" inputmode="decimal" min="0" step="any" placeholder="0 = não avisar"></label>
+ <p class="muted full">O app lembra do texto do cupom: na próxima nota, ele reconhece este produto pelo nome corrigido.</p>
+ <div id="editFeedback" class="feedback full" role="alert"></div>
+ <div class="form-actions"><button type="submit" class="primary" id="saveEdit">Salvar</button><button type="button" class="secondary" id="cancelEdit">Cancelar</button></div>
+</form></dialog>
 <nav class="tabbar" aria-label="Atalhos"><button type="button" class="nav-item active" data-page="dashboard"><svg class="ic" aria-hidden="true"><use href="#i-gastos"/></svg><span>Gastos</span></button><button type="button" class="nav-item" data-page="painel-compras"><svg class="ic" aria-hidden="true"><use href="#i-compras"/></svg><span>Compras</span></button><button type="button" class="nav-item scan" data-page="notas"><svg class="ic" aria-hidden="true"><use href="#i-nota"/></svg><span>Ler nota</span></button><button type="button" class="nav-item" data-page="estoque"><svg class="ic" aria-hidden="true"><use href="#i-despensa"/></svg><span>Despensa</span></button><button type="button" class="nav-more" id="mobileMenuToggle" aria-label="Abrir menu de navegação" aria-expanded="false" aria-controls="sidebar"><svg class="ic" aria-hidden="true"><use href="#i-mais"/></svg><span>Mais</span></button></nav>
 <div id="toast" class="toast" role="status"></div>
 <script defer src="dicionario-produtos.js"></script>
