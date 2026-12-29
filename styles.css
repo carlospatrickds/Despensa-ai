@@ -159,6 +159,10 @@ td small{color:var(--muted)}
 .upload-card input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer;font-size:0}
 .upload-card:focus-within{outline:3px solid var(--yellow);outline-offset:2px}
 .file-names{margin:0 2px 18px;color:var(--indigo);font-size:14px;overflow-wrap:anywhere}.file-names:empty{display:none}
+.photo-editor{scroll-margin-top:calc(var(--top) + 14px)}
+.photo-editor canvas{display:block;width:auto;max-width:100%;max-height:58vh;margin:16px auto;border-radius:10px;background:var(--bg)}
+.photo-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px}
+.ai-mismatch{margin:16px 0;padding:16px;border-left:6px solid var(--bad);border-radius:4px 12px 12px 4px;background:#fbeae6}.ai-mismatch p{margin:4px 0 12px}
 #aiSummaryCount{margin:16px 0}
 .ai-progress{display:grid;gap:8px;margin-top:18px}.ai-progress span{display:block;height:8px;width:0;background:var(--ok);transition:width .25s}
 .ai-list{display:grid;gap:0;margin:12px 0 18px;border-top:2px dashed var(--line)}

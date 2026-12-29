@@ -2,9 +2,19 @@
 // Contract: POST JSON { arquivo_base64, tipo_mime, nome_arquivo }
 // Returns the frontend contract. Never writes to the database.
 
-const MODEL = "gpt-4o-mini";
+// PDFs seguem no modelo já testado. Fotos usam um modelo que recebe a imagem no tamanho original;
+// se ele não estiver disponível na conta, a função cai para o seguinte da lista.
+const PDF_MODEL = "gpt-4o-mini";
+type Attempt = { model: string; detail?: "original" | "high"; effort?: string };
+const PDF_ATTEMPTS: Attempt[] = [{ model: PDF_MODEL }];
+const PHOTO_ATTEMPTS: Attempt[] = [
+  { model: Deno.env.get("OPENAI_PHOTO_MODEL") || "gpt-6-luna", detail: "original", effort: "low" },
+  { model: Deno.env.get("OPENAI_PHOTO_MODEL") || "gpt-6-luna", detail: "high", effort: "low" },
+  { model: PDF_MODEL, detail: "high" },
+];
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
-const OPENAI_TIMEOUT_MS = 75_000;
+const TOTAL_TIMEOUT_MS = 80_000;
+const RETRY_UNTIL_MS = 35_000; // só faz a segunda leitura se ainda houver tempo
 
 const corsHeaders: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -36,10 +46,11 @@ const invoiceSchema = {
     estabelecimento: { type: "string" },
     data_compra: { type: "string" },
     valor_total: { type: "number" },
+    quantidade_itens_impressa: { type: "number" },
     confianca_leitura: { type: "number" },
     produtos: { type: "array", items: productSchema },
   },
-  required: ["estabelecimento", "data_compra", "valor_total", "confianca_leitura", "produtos"],
+  required: ["estabelecimento", "data_compra", "valor_total", "quantidade_itens_impressa", "confianca_leitura", "produtos"],
 };
 
 function reply(body: unknown, status = 200, stage = "complete", extra: Record<string, string> = {}) {
@@ -88,6 +99,7 @@ function normalize(raw: any) {
     estabelecimento: typeof raw?.estabelecimento === "string" ? raw.estabelecimento : "",
     data_compra: typeof raw?.data_compra === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.data_compra) ? raw.data_compra : "",
     valor_total: Number.isFinite(raw?.valor_total) ? raw.valor_total : 0,
+    quantidade_itens_impressa: Number.isInteger(raw?.quantidade_itens_impressa) && raw.quantidade_itens_impressa > 0 ? raw.quantidade_itens_impressa : 0,
     confianca_leitura: clamp(raw?.confianca_leitura),
     produtos: p.map((x: any) => ({
       descricao_original: typeof x?.descricao_original === "string" ? x.descricao_original : "",
@@ -102,6 +114,17 @@ function normalize(raw: any) {
       confianca: clamp(x?.confianca),
     })),
   };
+}
+
+type Reading = ReturnType<typeof normalize>;
+// Contas que a própria nota permite conferir: soma dos itens, quantidade de linhas e quantidade × preço.
+function audit(x: Reading) {
+  const sum = Math.round(x.produtos.reduce((a: number, p: any) => a + p.valor_total, 0) * 100) / 100;
+  const difference = Math.round((sum - x.valor_total) * 100) / 100;
+  const missing = x.quantidade_itens_impressa ? x.quantidade_itens_impressa - x.produtos.length : 0;
+  const wrongLines = x.produtos.filter((p: any) => p.preco_unitario > 0 && Math.abs(p.quantidade * p.preco_unitario - p.desconto - p.valor_total) > Math.max(0.05, p.valor_total * 0.02)).map((p: any) => p.descricao_original);
+  const score = (x.valor_total > 0 ? Math.abs(difference) / x.valor_total : 1) + Math.abs(missing) * 0.1 + wrongLines.length * 0.05;
+  return { sum, difference, missing, wrongLines, score, ok: x.valor_total > 0 && Math.abs(difference) < 0.02 && !wrongLines.length };
 }
 
 Deno.serve(async (req: Request) => {
@@ -171,54 +194,82 @@ Deno.serve(async (req: Request) => {
 
     stage = "openai_request";
     log("openai_request_started", { mime, bytes: size, filename: filename.slice(0, 100) });
-    const prompt = `Leia integralmente este documento fiscal brasileiro (cupom NFC-e, DANFE, nota de supermercado ou recibo de compra). Extraia TODAS as linhas de produtos, preservando cada linha, inclusive produtos repetidos. Não invente informações. descricao_original deve reproduzir o texto impresso, inclusive abreviações. nome_normalizado só deve expandir abreviações quando houver evidência suficiente; caso contrário mantenha descrição próxima à original.\n\nquantidade significa número de embalagens/unidades compradas. conteudo_embalagem significa peso/volume de cada embalagem. Exemplo: 3 pacotes de 500 g => quantidade 3, conteudo_embalagem 500, unidade g. Para 1 UN sem peso informado => quantidade 1, conteudo_embalagem 1, unidade un. Para produto vendido a peso, use a quantidade/peso efetivamente cobrado, conteudo_embalagem 1 e unidade kg ou g conforme a nota. Se dado não estiver impresso ou legível, use 0 ou string vazia e reduza a confiança; nunca adivinhe.\n\nUse valores numéricos em reais. preco_unitario é preço por embalagem/unidade comercial; valor_total é o total cobrado pela linha após desconto; desconto é o desconto da linha. valor_total geral é o total a pagar. Não inclua tributos, forma de pagamento, troco nem serviços como produtos. Data em YYYY-MM-DD. Unidade exclusivamente kg, g, L, ml ou un. Confiança de 0 a 1. Se a imagem estiver ilegível, retorne produtos vazio em vez de inventar.`;
-    const fileContent = mime === "application/pdf"
-      ? { type: "input_file", filename: filename || "nota.pdf", file_data: `data:application/pdf;base64,${b64}` }
-      : { type: "input_image", image_url: `data:${mime};base64,${b64}`, detail: "high" };
+    const prompt = `Transcreva este documento fiscal brasileiro (cupom NFC-e, DANFE, nota de supermercado ou recibo). É uma transcrição, não uma interpretação.
 
-    const aiRes = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${openAiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: MODEL,
-        instructions: prompt,
-        input: [{ role: "user", content: [fileContent] }],
-        text: { format: { type: "json_schema", name: "leitura_nota_fiscal", strict: true, schema: invoiceSchema } },
-        store: false,
-      }),
-      signal: AbortSignal.timeout(OPENAI_TIMEOUT_MS),
-    });
-    const aiText = await aiRes.text();
-    let aiData: any = null;
-    try { aiData = JSON.parse(aiText); } catch { /* invalid upstream body */ }
-    if (!aiRes.ok) {
-      const upstreamMessage = aiData?.error?.message || `OpenAI HTTP ${aiRes.status}`;
-      log("openai_http_error", { status: aiRes.status, message: String(upstreamMessage).slice(0, 500), elapsedMs: Date.now() - started });
-      return reply({ sucesso: false, erro: `A OpenAI recusou o documento: ${upstreamMessage}` }, aiRes.status === 429 ? 429 : 502, "openai_error");
+COMO LER O CUPOM: cada produto costuma ocupar duas linhas. A primeira traz número sequencial, código e descrição. A segunda traz quantidade, unidade, "x", preço unitário e, à direita, o total da linha. Associe cada descrição à linha de valores que vem logo ABAIXO dela, nunca à de outro produto. Siga a numeração (001, 002, 003...) sem pular nem juntar itens.
+
+REGRAS:
+- Extraia TODAS as linhas de produtos, inclusive repetidas.
+- descricao_original: copie letra por letra o texto impresso, sem o número sequencial e sem o código. Se um trecho estiver ilegível, copie só o que dá para ler e reduza a confiança. Nunca complete com um produto provável.
+- nome_normalizado: igual à descricao_original. Só expanda uma abreviação quando ela for inequívoca.
+- quantidade: número de embalagens ou unidades compradas ("2,000UN x 2,29" é 2). Em produto vendido a peso ("0,365KG x 10,99"), quantidade é o peso cobrado (0.365), conteudo_embalagem é 1 e unidade é kg.
+- conteudo_embalagem e unidade: peso ou volume de cada embalagem quando estiver impresso ("600ML" é 600 e ml). Sem essa informação, use 1 e un.
+- preco_unitario: o valor depois do "x". valor_total: o total impresso da linha, já com desconto. desconto: o desconto da linha, ou 0.
+- valor_total da nota: o total a pagar. quantidade_itens_impressa: o número em "QTDE. TOTAL DE ITENS", ou 0 se não aparecer.
+- data_compra em YYYY-MM-DD, ou vazio se a data não aparecer. Não inclua tributos, pagamento ou troco como produtos.
+- Antes de responder, confira: quantidade × preço bate com o total de cada linha, e a soma das linhas bate com o total da nota. Se não bater, releia. Não ajuste valores para fechar a conta.
+- Se a imagem estiver ilegível, retorne produtos vazio em vez de inventar.`;
+
+    const remaining = () => TOTAL_TIMEOUT_MS - (Date.now() - started);
+    const attempts = mime === "application/pdf" ? PDF_ATTEMPTS : PHOTO_ATTEMPTS;
+    let chosen = 0;
+    let failure: Response | null = null;
+    // Uma leitura. Troca de modelo só quando o pedido é recusado (modelo ou opção indisponível).
+    const read = async (note = "", from = chosen): Promise<{ leitura: Reading; aiData: any } | null> => {
+      for (let i = from; i < attempts.length; i++) {
+        const { model, detail, effort } = attempts[i];
+        const fileContent = mime === "application/pdf"
+          ? { type: "input_file", filename: filename || "nota.pdf", file_data: `data:application/pdf;base64,${b64}` }
+          : { type: "input_image", image_url: `data:${mime};base64,${b64}`, detail };
+        const aiRes = await fetch("https://api.openai.com/v1/responses", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${openAiKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model, instructions: prompt,
+            input: [{ role: "user", content: [...(note ? [{ type: "input_text", text: note }] : []), fileContent] }],
+            text: { format: { type: "json_schema", name: "leitura_nota_fiscal", strict: true, schema: invoiceSchema } },
+            ...(effort ? { reasoning: { effort } } : {}),
+            store: false,
+          }),
+          signal: AbortSignal.timeout(Math.max(1_000, remaining())),
+        });
+        const aiText = await aiRes.text();
+        let aiData: any = null;
+        try { aiData = JSON.parse(aiText); } catch { /* invalid upstream body */ }
+        if (!aiRes.ok) {
+          const upstreamMessage = aiData?.error?.message || `OpenAI HTTP ${aiRes.status}`;
+          log("openai_http_error", { model, detail, status: aiRes.status, message: String(upstreamMessage).slice(0, 500), elapsedMs: Date.now() - started });
+          if ([400, 403, 404].includes(aiRes.status) && i < attempts.length - 1) continue;
+          failure = reply({ sucesso: false, erro: `A OpenAI recusou o documento: ${upstreamMessage}` }, aiRes.status === 429 ? 429 : 502, "openai_error");
+          return null;
+        }
+        chosen = i;
+        const text = outputText(aiData);
+        let parsed: any = null;
+        try { parsed = JSON.parse(text); } catch { /* handled below */ }
+        if (!parsed) {
+          log("openai_invalid_output", { model, responseId: aiData?.id || null, status: aiData?.status || null, outputLength: text.length });
+          failure = reply({ sucesso: false, erro: "A IA não devolveu uma leitura válida. Nenhuma compra foi registrada. Tente de novo." }, 502, "parse_openai_response");
+          return null;
+        }
+        const leitura = normalize(parsed), check = audit(leitura);
+        log("extraction_complete", { model, detail, retry: !!note, responseId: aiData?.id || null, productsCount: leitura.produtos.length, printedCount: leitura.quantidade_itens_impressa, invoiceTotal: leitura.valor_total, itemsTotal: check.sum, difference: check.difference, elapsedMs: Date.now() - started, usage: aiData?.usage || null });
+        return { leitura, aiData };
+      }
+      return null;
+    };
+
+    let best = await read();
+    if (!best) return failure ?? reply({ sucesso: false, erro: "Não foi possível ler o documento." }, 502, "openai_error");
+    let check = audit(best.leitura);
+    // As contas não fecham: pede uma releitura dizendo o que está errado e fica com a melhor das duas.
+    if (!check.ok && mime !== "application/pdf" && best.leitura.produtos.length && Date.now() - started < RETRY_UNTIL_MS) {
+      stage = "second_reading";
+      const note = `Uma leitura anterior deste cupom tem erros. Soma dos itens: ${check.sum}. Total da nota: ${best.leitura.valor_total}. Itens lidos: ${best.leitura.produtos.length}${best.leitura.quantidade_itens_impressa ? ` de ${best.leitura.quantidade_itens_impressa}` : ""}. Leia de novo do zero, linha por linha, sem confiar na leitura anterior.`;
+      const second = await read(note).catch(e => { log("second_reading_failed", { message: String((e as Error)?.message || e).slice(0, 200) }); return null; });
+      if (second && second.leitura.produtos.length) { const c = audit(second.leitura); if (c.score < check.score) { best = second; check = c; } }
     }
-    stage = "parse_openai_response";
-    const text = outputText(aiData);
-    if (!text) {
-      log("openai_empty_output", { responseId: aiData?.id || null, status: aiData?.status || null, elapsedMs: Date.now() - started });
-      return reply({ sucesso: false, erro: "A IA recebeu o documento, mas não devolveu texto estruturado. Consulte os logs da função." }, 502, stage);
-    }
-    let parsed: any;
-    try { parsed = JSON.parse(text); } catch {
-      log("openai_invalid_json", { responseId: aiData?.id || null, outputLength: text.length });
-      return reply({ sucesso: false, erro: "A IA devolveu uma estrutura inválida. Nenhuma compra foi registrada." }, 502, stage);
-    }
-    const leitura = normalize(parsed);
-    const sum = leitura.produtos.reduce((acc: number, p: any) => acc + p.valor_total, 0);
-    const diff = Math.round((sum - leitura.valor_total) * 100) / 100;
-    log("extraction_complete", {
-      responseId: aiData?.id || null,
-      productsCount: leitura.produtos.length,
-      invoiceTotal: leitura.valor_total,
-      itemsTotal: Math.round(sum * 100) / 100,
-      difference: diff,
-      elapsedMs: Date.now() - started,
-      usage: aiData?.usage || null,
-    });
+    const { leitura, aiData } = best;
     if (!leitura.produtos.length)
       return reply({ sucesso: false, erro: "A IA não identificou itens legíveis neste documento. Tente enviar o PDF original ou uma foto mais nítida." }, 422, "no_products");
 
@@ -226,6 +277,7 @@ Deno.serve(async (req: Request) => {
       sucesso: true,
       mensagem: "Leitura concluída. Revise os dados antes de registrar a compra.",
       leitura,
+      conferencia: { ok: check.ok, soma_itens: check.sum, diferenca: check.difference, itens_faltando: check.missing, linhas_com_erro: check.wrongLines },
       uso: aiData?.usage || {},
       salvo_no_estoque: false,
       requer_confirmacao: true,

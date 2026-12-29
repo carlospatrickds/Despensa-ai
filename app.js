@@ -1,4 +1,4 @@
-// Despensa-ai v1.1.0 — redesign: gastos em forma de cupom fiscal
+// Despensa-ai v1.2.0 — redesign: gastos em forma de cupom fiscal
 // Script clássico com defer: permite abrir por Live Server e também evita
 // o bloqueio de módulos ES quando o usuário abre index.html diretamente.
 window.addEventListener('error', (event) => {
@@ -409,7 +409,38 @@ function matchProduct(item, priorConfirmed=[]){
  return ranked[0].p;
 }
 let aiRequestController=null;
-async function handleFiles(files){
+// ===== Preparação da foto: em pé, no tamanho certo e com conferência antes do envio =====
+// Linhas de texto na horizontal fazem a média de cada linha de pixels oscilar mais que a das colunas.
+function looksSideways(source){
+ const size=420,k=Math.min(1,size/Math.max(source.width,source.height)),c=document.createElement('canvas');c.width=Math.round(source.width*k);c.height=Math.round(source.height*k);
+ const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(source,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height).data,w=c.width,h=c.height;
+ const x0=Math.round(w*.2),x1=Math.round(w*.8),y0=Math.round(h*.2),y1=Math.round(h*.8),rows=new Float64Array(h),cols=new Float64Array(w);
+ for(let j=y0;j<y1;j++)for(let i=x0;i<x1;i++){const n=(j*w+i)*4,v=d[n]*.3+d[n+1]*.59+d[n+2]*.11;rows[j]+=v/(x1-x0);cols[i]+=v/(y1-y0)}
+ const swing=(a,from,to)=>{let sum=0;for(let i=from+2;i<to-2;i++){const v=a[i]-(a[i-2]+a[i+2])/2;sum+=v*v}return sum/(to-from)};
+ return swing(cols,x0,x1)>swing(rows,y0,y1)*1.3;
+}
+let photoDraft=null;
+async function openPhotoEditor(file){
+ let bitmap;try{bitmap=await createImageBitmap(file,{imageOrientation:'from-image'})}catch{return false}
+ photoDraft={file,bitmap,turns:looksSideways(bitmap)?3:0};$('#photoEditor').hidden=false;$('#purchasePanel').hidden=true;$('#aiReviewPanel').hidden=true;drawPhoto();
+ $('#photoEditor').scrollIntoView({behavior:'smooth',block:'start'});return true;
+}
+function rotatedCanvas(maxSide){
+ const {bitmap,turns}=photoDraft,flip=turns%2,k=Math.min(1,maxSide/Math.max(bitmap.width,bitmap.height)),w=Math.round(bitmap.width*k),h=Math.round(bitmap.height*k);
+ const c=document.createElement('canvas');c.width=flip?h:w;c.height=flip?w:h;const x=c.getContext('2d');x.imageSmoothingQuality='high';x.translate(c.width/2,c.height/2);x.rotate(turns*Math.PI/2);x.drawImage(bitmap,-w/2,-h/2,w,h);return c;
+}
+function drawPhoto(){const c=rotatedCanvas(1100),view=$('#photoPreview');view.width=c.width;view.height=c.height;view.getContext('2d').drawImage(c,0,0)}
+function closePhotoEditor(){photoDraft?.bitmap.close?.();photoDraft=null;$('#photoEditor').hidden=true}
+$('#rotatePhoto').onclick=()=>{if(!photoDraft)return;photoDraft.turns=(photoDraft.turns+1)%4;drawPhoto()};
+$('#cancelPhoto').onclick=()=>{closePhotoEditor();$('#fileNames').textContent='';showPurchaseForm()};
+$('#readPhoto').onclick=async()=>{
+ if(!photoDraft)return;const button=$('#readPhoto');button.disabled=true;
+ try{
+  const blob=await new Promise(done=>rotatedCanvas(2800).toBlob(done,'image/jpeg',.9));if(!blob)throw new Error('o navegador não conseguiu preparar a imagem');
+  const ready=new File([blob],photoDraft.file.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'});closePhotoEditor();await handleFiles([ready],true);
+ }catch(err){toast('Não consegui preparar a foto: '+err.message)}finally{button.disabled=false}
+};
+async function handleFiles(files,prepared=false){
  if(!files?.length)return;
  if(aiRequestController){toast('Já existe uma análise em andamento.');return;}
  const file=files[0];$('#fileNames').textContent=[...files].map(f=>f.name).join(' · ');
@@ -417,12 +448,13 @@ async function handleFiles(files){
  if(!cloudReady||!supabaseClient){$('#fileNames').textContent+=' — entre na residência para analisar.';return toast('Faça login e aguarde a sincronização antes de enviar a nota.');}
  if(!['application/pdf','image/jpeg','image/png','image/webp'].includes(file.type))return toast('Formato não suportado. Use PDF, JPG, PNG ou WEBP.');
  if(file.size>15*1024*1024)return toast('Arquivo acima de 15 MB. Reduza o tamanho e tente novamente.');
+ if(!prepared&&file.type.startsWith('image/')&&await openPhotoEditor(file)){for(const input of ['#fileInput','#cameraInput'])$(input).value='';return;}
  const configuredEndpoint=(db.settings.aiEndpoint||'').trim();
  const endpoint=(!configuredEndpoint||configuredEndpoint.endsWith('/analisar-nota'))?`${db.settings.url}/functions/v1/hyper-processor`:configuredEndpoint;
  if(!endpoint)return toast('Configure a URL do Supabase antes de analisar.');
  const {data:{session},error:sessionError}=await supabaseClient.auth.getSession();
  if(sessionError||!session?.access_token)return toast('Sessão expirada. Entre novamente no aplicativo.');
- const panel=$('#aiReviewPanel');panel.hidden=false;$('#aiStatus').textContent='Preparando o documento para envio…';if($('#aiItemCard')) $('#aiItemCard').innerHTML='';
+ const panel=$('#aiReviewPanel');panel.hidden=false;$('#aiSummary').hidden=true;$('#aiItemReview').hidden=true;$('#aiMismatch').hidden=true;$('#purchasePanel').hidden=true;panel.scrollIntoView({behavior:'smooth',block:'start'});$('#aiStatus').textContent='Preparando o documento para envio…';if($('#aiItemCard')) $('#aiItemCard').innerHTML='';
  const controller=new AbortController();aiRequestController=controller;
  const timeoutMs=90000;let timedOut=false;const timeout=setTimeout(()=>{timedOut=true;controller.abort();},timeoutMs);
  const started=Date.now();let processingStage='Preparando o documento para envio';const statusTimer=setInterval(()=>{const elapsed=Math.floor((Date.now()-started)/1000);$('#aiStatus').textContent=`${processingStage}… ${elapsed}s decorridos (limite: 90s).`;},1000);
@@ -436,8 +468,8 @@ async function handleFiles(files){
   if(body.error||body.erro)throw new Error(body.error||body.erro);
   const normalized=normalizeAiResult(body);
   if(!normalized.items.length)throw new Error('A função respondeu, mas não retornou itens estruturados. Verifique os logs da Edge Function e o formato da resposta.');
-  pendingAiExtraction=normalized;$('#purchasePanel').hidden=true;$('#aiMerchant').value=normalized.merchant;$('#aiDate').value = /^\d{4}-\d{2}-\d{2}$/.test(normalized.date) ? normalized.date : today();$('#aiTotal').value=normalized.total.toFixed(2);renderAiItems(normalized.items);
-  $('#aiStatus').textContent=`Leitura concluída em ${Math.floor((Date.now()-started)/1000)}s: ${normalized.items.length} item(ns) identificados. Confira os dados antes de lançar no estoque.`;
+  pendingAiExtraction=normalized;normalized.printedCount=Number(findExtraction(body)?.quantidade_itens_impressa)||0;$('#aiSummary').hidden=false;$('#purchasePanel').hidden=true;$('#aiMerchant').value=normalized.merchant;$('#aiDate').value = /^\d{4}-\d{2}-\d{2}$/.test(normalized.date) ? normalized.date : today();$('#aiTotal').value=normalized.total.toFixed(2);renderAiItems(normalized.items);
+  $('#aiStatus').textContent=`Leitura concluída em ${Math.floor((Date.now()-started)/1000)}s: ${normalized.items.length} ${normalized.items.length===1?'item':'itens'}.${normalized.date?'':' A data não apareceu na nota: confira o campo.'}`;renderMismatch();
   panel.scrollIntoView({behavior:'smooth',block:'start'});
  }catch(err){
   const message=timedOut?'A análise ultrapassou 90 segundos e foi interrompida. A Edge Function ou a chamada à IA não respondeu a tempo. Consulte Supabase → Edge Functions → hyper-processor → Logs antes de tentar novamente.':(err.name==='AbortError'?'A análise foi cancelada.':(err.message||String(err)));
@@ -451,7 +483,16 @@ async function handleFiles(files){
 let aiReviewState=[];let aiReviewIndex=0;let aiSummaryConfirmed=false;
 function aiMoney(v){return Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
 function aiSum(){return aiReviewState.filter(x=>!x.canceled).reduce((a,x)=>a+Number(x.line||0),0)}
-function updateAiTotalCheck(){const sum=aiSum(),total=parseAiNumber($('#aiTotal').value,0),diff=Math.round((sum-total)*100)/100;const el=$('#aiTotalCheck');el.className='ai-total-check '+(Math.abs(diff)<0.01?'ok':'warning');el.textContent=Math.abs(diff)<0.01?`Soma dos itens: ${aiMoney(sum)} — confere com o total da nota.`:`Soma dos itens: ${aiMoney(sum)}. Diferença em relação à nota: ${aiMoney(Math.abs(diff))} ${diff>0?'acima':'abaixo'}. Confira os valores antes de finalizar.`;$('#applyAi').disabled=!aiSummaryConfirmed||aiReviewState.some(x=>!x.canceled&&!x.confirmed)||!aiReviewState.some(x=>!x.canceled)}
+// Leitura que não fecha com a nota: avisa antes da lista e oferece nova foto.
+function readingProblem(){
+ const total=parseAiNumber($('#aiTotal').value,0),diff=round2(aiSum()-total),printed=pendingAiExtraction?.printedCount||0,count=aiReviewState.filter(x=>!x.canceled).length;
+ if(!aiReviewState.length||Math.abs(diff)<0.02)return '';
+ return `A soma dos itens dá ${aiMoney(aiSum())}, mas a nota é de ${aiMoney(total)}${printed&&printed!==count?`. Ela informa ${printed} itens e eu li ${count}`:''}. Pode haver item trocado ou faltando.`;
+}
+function renderMismatch(){const text=readingProblem(),box=$('#aiMismatch');box.hidden=!text;$('#aiMismatchText').textContent=text}
+function lineMismatch(it){return it.price>0&&it.line>0&&it.line-it.count*it.price>Math.max(.05,it.line*.02)}
+$('#retakePhoto').onclick=()=>$('#cameraInput').click();
+function updateAiTotalCheck(){renderMismatch();const sum=aiSum(),total=parseAiNumber($('#aiTotal').value,0),diff=Math.round((sum-total)*100)/100;const el=$('#aiTotalCheck');el.className='ai-total-check '+(Math.abs(diff)<0.01?'ok':'warning');el.textContent=Math.abs(diff)<0.01?`Soma dos itens: ${aiMoney(sum)} — confere com o total da nota.`:`Soma dos itens: ${aiMoney(sum)}. Diferença em relação à nota: ${aiMoney(Math.abs(diff))} ${diff>0?'acima':'abaixo'}. Confira os valores antes de finalizar.`;$('#applyAi').disabled=!aiSummaryConfirmed||aiReviewState.some(x=>!x.canceled&&!x.confirmed)||!aiReviewState.some(x=>!x.canceled)}
 function renderAiStep(){
  $('#aiList').hidden=false;
  renderAiList();
@@ -498,13 +539,18 @@ let aiFocus=null;
 function aiIssue(it){
  if(!(it.count>0&&it.content>0))return 'Confira a quantidade';
  if(!(it.line>0))return 'Confira o valor';
+ if(lineMismatch(it)&&!it.edited)return 'Quantidade × preço não bate';
  if(it.confidence&&it.confidence<.6)return 'Leitura incerta';
  const p=it.pid?product(it.pid):null;
  if(p)return normalizedQuantity(p,it.count,it.content,it.unit)===null?`Informe o conteúdo em ${['kg','g'].includes(p.unit)?'kg ou g':'L ou ml'}`:'';
  const name=cleanProductName(it.description);if(!name)return 'Informe o nome';
  const like=activeProducts().find(x=>productSimilarity(name,x.name)>=.72);return like?`Parecido com “${cleanProductName(like.name)}”`:'';
 }
-function rematchAi(it){if(!it.pid&&!it.confirmed)it.pid=matchProduct(it,aiReviewState.filter(x=>x!==it&&x.confirmed&&!x.canceled))?.id||''}
+function rematchAi(it){
+ if(!it.pid&&!it.confirmed)it.pid=matchProduct(it,aiReviewState.filter(x=>x!==it&&x.confirmed&&!x.canceled))?.id||'';
+ // Bebida já cadastrada (ex.: garrafa de 500 ml) e nota sem o tamanho: usa a embalagem do cadastro.
+ const p=it.pid&&!it.confirmed?product(it.pid):null;if(p&&['L','ml'].includes(p.unit)&&it.unit==='un'&&it.content===1&&['L','ml'].includes(p.pack_unit)&&num(p.pack_size)>0){it.content=num(p.pack_size);it.unit=p.pack_unit}
+}
 function renderAiList(){
  const list=aiReviewState.filter(x=>!x.canceled);list.forEach(rematchAi);
  $('#aiList').innerHTML=list.map(it=>{const p=it.pid?product(it.pid):null,issue=it.confirmed?'':aiIssue(it),g=defaultCategory(it.description),seg=p?.subcategory||(p?.category)||(g.sub?dictionarySubcategoryName(g.cat,g.sub):'Sem segmento');
@@ -514,6 +560,7 @@ function renderAiList(){
 }
 async function acceptAllAi(){
  if(!cloudReady||!activeHousehold||!supabaseClient)return toast('Entre na residência antes de aceitar os itens.');
+ const problem=readingProblem();if(problem&&!confirm(problem+'\n\nAceitar mesmo assim?'))return;
  const button=$('#acceptAllAi');if(button.disabled)return;button.disabled=true;let created=0,accepted=0;
  try{
   for(const it of aiReviewState){

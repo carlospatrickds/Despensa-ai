@@ -1,4 +1,4 @@
-Versão do aplicativo: 1.1.0 | Endpoint hyper-processor: 0.7.6
+Versão do aplicativo: 1.2.0 | Endpoint hyper-processor: 0.7.6
 
 # Despensa — Controle inteligente de compras e estoque (MVP 0.4)
 
@@ -148,3 +148,12 @@ Painel mensal com seleção de competência e Kanban semanal de compras registra
 - `hyper-processor` passa a exigir vínculo com uma residência.
 - A voz usa o reconhecimento do navegador (Chrome no Android). Sem suporte, use o microfone do teclado.
 - Publique as funções `silvinho-assistant` e `hyper-processor`. Não exige migração.
+
+
+## Versão 1.2.0 — leitura de fotos
+
+- Antes do envio, o app mostra a foto, tenta colocá-la em pé e permite girar.
+- Fotos usam `gpt-6-luna` com a imagem no tamanho original; sem acesso a ele, a função usa `gpt-4o-mini`. PDFs continuam em `gpt-4o-mini`. A secret opcional `OPENAI_PHOTO_MODEL` troca o modelo das fotos.
+- A função confere soma, número de itens e quantidade × preço. Se não fechar, faz uma segunda leitura e fica com a melhor.
+- Leitura que não bate com a nota gera um aviso e pede confirmação antes de aceitar.
+- Exige publicar a função `hyper-processor`.
