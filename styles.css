@@ -171,3 +171,21 @@ button:disabled{cursor:not-allowed;filter:grayscale(.2)}
 @media(max-width:620px){.silvinho-message.assistant table{font-size:.88em}.silvinho-message.assistant th,.silvinho-message.assistant td{padding:8px}}
 /* v0.9.4 — os balões de dica ficavam fora da tela e alargavam a página no celular */
 @media(max-width:620px){[data-tooltip]::before,[data-tooltip]::after{display:none!important}}
+
+/* v0.9.5 — tela de compra em cartões */
+[hidden]{display:none!important}
+.purchase-items-title{margin:24px 0 10px;font:600 17px Fraunces}
+.purchase-items{display:grid;gap:12px}
+.purchase-item{display:grid;grid-template-columns:minmax(0,2.4fr) repeat(5,minmax(0,1fr)) auto;gap:10px;align-items:end;padding:14px;border:1px solid var(--line);border-radius:12px;background:#fafafb}
+.purchase-item label{display:grid;gap:6px;min-width:0;color:#6e655c;font-size:11px;font-weight:600}
+.purchase-item input,.purchase-item select{width:100%;min-width:0;height:42px;border:1px solid var(--line);border-radius:8px;padding:0 11px;background:#fff;color:var(--ink);font:13px 'DM Sans',sans-serif;text-overflow:ellipsis}
+.purchase-item input:focus,.purchase-item select:focus{outline:2px solid var(--indigo);outline-offset:-1px}
+.remove-item{height:42px}
+.add-item{width:100%;margin-top:12px}
+.purchase-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.purchase-footer small{display:block;color:var(--muted);font-size:11px}
+.purchase-footer strong{font:600 23px Fraunces;color:var(--indigo)}
+.upload-card>small{display:block;margin-top:12px}
+@media(max-width:900px){.purchase-item{grid-template-columns:repeat(6,minmax(0,1fr))}.purchase-item .wide{grid-column:1/-1}.purchase-item label{grid-column:span 2}.purchase-item label:nth-of-type(5),.purchase-item label:nth-of-type(6){grid-column:span 3}.remove-item{grid-column:1/-1;height:auto;justify-self:end}}
+@media(max-width:620px){.purchase-item input,.purchase-item select,.form-grid input,.form-grid select{font-size:16px}.purchase-footer{align-items:stretch;flex-direction:column}.purchase-footer>div{display:flex;align-items:baseline;justify-content:space-between}.purchase-footer .primary{width:100%;min-height:48px}}
+.purchase-panel{scroll-margin-top:84px}

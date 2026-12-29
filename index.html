@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="application-version" content="0.9.4">
+<meta name="application-version" content="0.9.5">
 <meta name="theme-color" content="#3730A3"><meta name="description" content="Controle inteligente de compras, estoque e consumo doméstico">
 <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css">
 <title>Despensa — Compras & Estoque</title>
@@ -76,19 +76,19 @@
   </section>
   <div class="form-actions ai-final-actions"><button class="secondary" type="button" id="discardAi">Descartar leitura</button><button class="primary" type="button" id="applyAi" disabled>Finalizar revisão e preparar compra</button></div>
  </article>
- <article class="panel"><div class="panel-head"><div><h2>Compra manual</h2><p class="muted">Use para registrar compras manualmente ou revise os dados extraídos da nota fiscal por IA.</p></div></div>
+ <article class="panel purchase-panel" id="purchasePanel">
+  <div class="panel-head"><div><h2 id="purchaseTitle">Compra manual</h2><p class="muted" id="purchaseHint">Preencha os dados, adicione os itens e lance no estoque.</p></div></div>
   <form id="purchaseForm" class="form-grid">
    <label>Mercado / estabelecimento<input id="market" required placeholder="Ex.: Supermercado Central"></label>
    <label>Data da compra<input id="purchaseDate" type="date" required></label>
-   <label>Valor total da nota (R$)<input id="invoiceTotal" type="number" min="0" step=".01" placeholder="0,00"></label>
+   <label>Valor total da nota (R$)<input id="invoiceTotal" type="number" min="0" step=".01" placeholder="Vazio = soma dos itens"></label>
    <label>Observação<input id="purchaseNote" placeholder="Opcional"></label>
-   <div class="form-actions"><button class="primary" type="submit">Salvar compra</button></div>
   </form>
-  <div id="purchaseFeedback" class="feedback"></div>
- </article>
- <article class="panel"><div class="panel-head"><div><h2>Itens da compra</h2><p class="muted">Adicione produtos e quantidades para entrada automática no estoque.</p></div><button class="secondary small" id="addPurchaseItem">＋ Adicionar item</button></div>
-  <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Qtd. embalagens</th><th>Conteúdo / embalagem</th><th>Unidade</th><th>Preço unit. (R$)</th><th>Total pago (R$)</th><th></th></tr></thead><tbody id="purchaseItems"></tbody></table></div>
-  <div class="form-actions"><button class="primary" id="postPurchase">Conferir e lançar no estoque</button></div>
+  <h3 class="purchase-items-title">Itens</h3>
+  <div id="purchaseItems" class="purchase-items"></div>
+  <button class="secondary add-item" type="button" id="addPurchaseItem">＋ Adicionar item</button>
+  <div class="purchase-footer"><div><small>Soma dos itens</small><strong id="purchaseSum">R$ 0,00</strong></div><button class="primary" type="button" id="postPurchase">Lançar compra no estoque</button></div>
+  <div id="purchaseFeedback" class="feedback" aria-live="polite"></div>
  </article>
 </section>
 
@@ -160,7 +160,7 @@
  <article class="panel"><h2>Segurança e privacidade</h2><ul class="security-list"><li>Chaves secretas de IA devem ficar em função de servidor, nunca no navegador.</li><li>Use políticas RLS no Supabase para separar os dados de cada residência.</li><li>O documento original deve ser preservado para conferência.</li><li>A IA deve sugerir itens; o usuário confirma antes de lançar no estoque.</li></ul></article>
  <article class="panel"><h2>Dados deste dispositivo</h2><p class="muted">A versão inicial mantém uma cópia local para testes. Exporte seus dados antes de limpar o navegador.</p><button class="danger-outline" id="clearData">Apagar dados locais</button></article>
 </section>
-<footer>DESPENSA · Controle doméstico inteligente <span>Aplicativo v0.9.4 · Dicionário Inteligente 1.1</span></footer>
+<footer>DESPENSA · Controle doméstico inteligente <span>Aplicativo v0.9.5 · Dicionário Inteligente 1.1</span></footer>
 </main></div>
 <div id="toast" class="toast" role="status"></div>
 <script defer src="dicionario-produtos.js"></script>

@@ -1,4 +1,4 @@
-Versão do aplicativo: 0.9.4 | Endpoint hyper-processor: 0.7.6
+Versão do aplicativo: 0.9.5 | Endpoint hyper-processor: 0.7.6
 
 # Despensa — Controle inteligente de compras e estoque (MVP 0.4)
 
@@ -101,3 +101,13 @@ Painel mensal com seleção de competência e Kanban semanal de compras registra
 **Banco existente:** revise e execute `supabase/migration_correcoes_v0_9_4.sql`.
 
 **Instalação nova:** execute, nesta ordem, `schema.sql` e as migrações v0.5.1, v0.8.3, v0.9.0, dicionário v1.1 e v0.9.4.
+
+
+## Versão 0.9.5 — tela de compra
+
+- Itens em cartões, sem rolagem lateral no celular.
+- O formulário de compra fica escondido durante a revisão da IA e volta na última etapa.
+- Um único botão grava a compra: **Lançar compra no estoque**.
+- A categoria do produto novo é sugerida pelo dicionário; sem correspondência, fica em Outros.
+- Toque duplo não cadastra o mesmo produto duas vezes.
+- Não exige migração no Supabase.
