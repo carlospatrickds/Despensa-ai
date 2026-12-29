@@ -266,6 +266,7 @@ hr{margin:24px 0;border:0;border-top:1px solid var(--line)}
 .restock-note{margin-top:6px}.silvinho-message .restock-note .text-btn{display:inline}
 body:is([data-page=silvinho],[data-page=lista],[data-page=notas],[data-page=settings]) .silvinho-fab,.menu-open .silvinho-fab{display:none}
 .toast{position:fixed;right:24px;bottom:24px;z-index:60;max-width:min(420px,calc(100vw - 32px));padding:14px 18px;border-radius:10px;background:var(--ink);color:#fff;font-size:15px;opacity:0;visibility:hidden;transition:opacity .2s;pointer-events:none}
+.toast.with-action{display:flex;align-items:center;justify-content:space-between;gap:14px;pointer-events:none}.toast.with-action.show{pointer-events:auto}.toast button{flex:none;min-height:44px;margin:-8px -8px -8px 0;padding:0 12px;border:0;background:none;color:var(--yellow);font:700 15px var(--body);cursor:pointer}.shopping-list #listHelp{margin-bottom:16px}
 .toast.show{opacity:1;visibility:visible}
 
 @media(max-width:1080px){

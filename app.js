@@ -31,7 +31,7 @@ function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
 function id(){return crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random())}
 function money(v){return Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
 function num(v){return Number(v||0)}
-function toast(s, duration=5000){let t=$('#toast');t.textContent=s;t.classList.add('show');clearTimeout(window.__toastTimer);window.__toastTimer=setTimeout(()=>t.classList.remove('show'),duration)}
+function toast(s, duration=5000, action=null){let t=$('#toast');t.textContent=s;t.classList.toggle('with-action',!!action);if(action){const b=document.createElement('button');b.type='button';b.textContent=action.label;b.onclick=()=>{b.disabled=true;t.classList.remove('show');action.run()};t.append(b)}t.classList.add('show');clearTimeout(window.__toastTimer);window.__toastTimer=setTimeout(()=>t.classList.remove('show'),duration)}
 function norm(q,u){q=num(q);if(u==='g')return q/1000;if(u==='ml')return q/1000;return q}
 function displayQty(q,u){return `${Number(q.toFixed(3)).toLocaleString('pt-BR')} ${u}`}
 // function: usada em render(), que roda antes do fim do arquivo.
@@ -1117,9 +1117,9 @@ async function changeListItems(items,change){
 }
 let listUndo=null;
 async function removeListItems(items){
- const rows=items.map(it=>({id:it.id,household_id:activeHousehold,product_id:it.product_id,name:it.name,quantity:it.quantity,unit:it.unit,source:it.source,needs_review:it.doubt,checked:it.checked,created_at:it.created_at})),text=items.length===1?`${listName(items[0])} saiu da lista.`:`${items.length} itens saíram da lista.`;
- if(!await changeListItems(items))return false;listUndo=rows;const box=$('#listFeedback'),b=document.createElement('button');b.type='button';b.className='text-btn';b.textContent='Desfazer';box.textContent=text+' ';box.append(b);
- b.onclick=async()=>{if(!listUndo)return;const back=listUndo;listUndo=null;b.disabled=true;const {error}=await supabaseClient.from('shopping_list_items').insert(back);box.textContent=error?'Não consegui desfazer: '+error.message:'';await loadList();render()};
+ const rows=items.map(it=>({id:it.id,household_id:activeHousehold,product_id:it.product_id,name:it.name,quantity:it.quantity,unit:it.unit,source:it.source,needs_review:it.doubt,checked:it.checked,created_at:it.created_at})),text=items.length===1?`${listName(items[0])} foi excluído da lista.`:`${items.length} itens foram excluídos da lista.`;
+ if(!await changeListItems(items))return false;listUndo=rows;$('#listFeedback').textContent='';
+ toast(text,8000,{label:'Desfazer',run:async()=>{if(listUndo!==rows)return;listUndo=null;const {error}=await supabaseClient.from('shopping_list_items').insert(rows);await loadList();render();toast(error?'Não consegui desfazer: '+error.message:'Voltou para a lista.')}});
  return true;
 }
 function listGroup(it){const p=listProduct(it);return p&&!needsSegment(p)?p.category:groceryAt(wordStems(it.name))?.kinds[0]?.cat||'Outros'}
@@ -1132,7 +1132,7 @@ function renderList(){
  const groups=new Map();for(const it of open){const g=listGroup(it);groups.set(g,[...(groups.get(g)||[]),it])}
  const order=PRODUCT_DICTIONARY.categories.map(c=>c.name),rank=g=>{const i=order.indexOf(g);return i<0?99:i};
  $('#listOpen').innerHTML=problem?`<p class="empty">${esc(problem)}</p>`:open.length?[...groups].sort((a,b)=>rank(a[0])-rank(b[0])).map(([g,items])=>`<h3>${esc(g)}</h3><ul>${items.sort((a,b)=>listName(a).localeCompare(listName(b),'pt-BR')).map(row).join('')}</ul>`).join(''):doubts.length||done.length?'':'<p class="empty">Nada para comprar. Fale ou escreva um item; o que acabar na despensa entra aqui sozinho.</p>';
- $('#listDone').hidden=!done.length;$('#listDone').innerHTML=done.length?`<div class="panel-head"><h3>No carrinho</h3><button type="button" class="text-btn" id="clearChecked">Tirar da lista</button></div><ul>${done.map(row).join('')}</ul><p class="muted">Ao ler a nota da compra, os produtos comprados saem da lista sozinhos.</p>`:'';
+ $('#listHelp').hidden=!open.length;$('#listDone').hidden=!done.length;$('#listDone').innerHTML=done.length?`<div class="panel-head"><h3>Comprados</h3><button type="button" class="text-btn" id="clearChecked">Limpar comprados</button></div><ul>${done.map(row).join('')}</ul><p class="muted">Ao ler a nota da compra, os produtos comprados saem da lista sozinhos.</p>`:'';
  const missing=problem?[]:activeProducts().filter(p=>isMissing(p)&&!listItemOf(p.id));
  $('#addMissing').hidden=!missing.length;$('#addMissing').textContent=missing.length===1?`Adicionar ${cleanProductName(missing[0].name)}, que está em falta`:`Adicionar ${missing.length} produtos em falta na despensa`;$('#addMissing').onclick=()=>addProductsToList(missing);
  const get=x=>db.list.find(it=>it.id===x);
