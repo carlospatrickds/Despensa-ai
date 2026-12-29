@@ -1,4 +1,4 @@
-Versão do aplicativo: 1.5.1 | Endpoint hyper-processor: 0.7.6
+Versão do aplicativo: 1.6.0 | Endpoint hyper-processor: 0.7.6
 
 # Despensa — Controle inteligente de compras e estoque (MVP 0.4)
 
@@ -189,3 +189,10 @@ Painel mensal com seleção de competência e Kanban semanal de compras registra
 
 - O Silvinho usa a voz em português mais natural instalada no aparelho. Em **Conta → Voz do Silvinho** dá para ouvir e trocar.
 - `gpt-4o-mini` (desligado pela OpenAI em 14/01/2027) trocado por `gpt-6-luna` nas três funções. Ele fica só como reserva na leitura de PDF.
+
+
+## Versão 1.6.0 — compra ditada
+
+- Em **Ler nota → Falar ou digitar**, a pessoa diz itens, quantidades e valores (e, se quiser, loja, data e total). A IA organiza e tudo passa pela mesma conferência da nota.
+- O valor dito vale pelo item inteiro, salvo “cada” ou “o quilo”. As contas são feitas na função, não pela IA. Item sem valor fica pendente.
+- Usa a função `lista-compras` 1.1.0 (`modo: "compra"`). Sem migração.
