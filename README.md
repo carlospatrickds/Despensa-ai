@@ -100,7 +100,7 @@ Painel mensal com seleção de competência e Kanban semanal de compras registra
 
 **Banco existente:** revise e execute `supabase/migration_correcoes_v0_9_4.sql`.
 
-**Instalação nova:** execute, nesta ordem, `schema.sql` e as migrações v0.5.1, v0.8.3, v0.9.0, dicionário v1.1 e v0.9.4.
+**Instalação nova:** execute, nesta ordem, `schema.sql` e as migrações v0.5.1, v0.8.3, v0.9.0, dicionário v1.1, v0.9.4, lista de compras v1.5.0 e taxas e descontos v1.7.0.
 
 
 ## Versão 0.9.5 — tela de compra
@@ -216,3 +216,8 @@ Painel mensal com seleção de competência e Kanban semanal de compras registra
 
 - Seção **Tutorial** (menu Mais), com o vídeo e atalhos por etapa. O vídeo (2,5 MB) só baixa ao tocar.
 - Data futura ou de mais de um ano na nota pede confirmação.
+
+## v1.7.0 — taxas, descontos e pedidos do iFood
+- **Exige** `supabase/migration_taxas_descontos_v1_7_0.sql`, aplicada **antes** de publicar o site: sem ela, lançar compras falha. Pode ser repetida e não altera dados existentes.
+- Publique também a função `hyper-processor`, que passa a ler até 4 prints do mesmo pedido.
+- `purchases.invoice_total` é o valor realmente pago: itens + `fees` − `discount`.
