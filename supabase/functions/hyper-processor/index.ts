@@ -146,6 +146,8 @@ function settleOrder(x: Reading): Reading {
     const net = Math.max(0, cents(discount - promo));
     if (blank.length === 1 ? rest(net) > 0 : Math.abs(rest(net)) < Math.abs(rest(discount))) discount = net;
   }
+  // Item por peso que veio menor: a Rappi devolve a diferença e a lista também como desconto.
+  if (blank.length === 1 && x.reembolso > 0 && discount >= x.reembolso && rest(discount) > x.reembolso) discount = cents(discount - x.reembolso);
   let produtos = x.produtos;
   if (blank.length === 1 && rest(discount) > 0) produtos = x.produtos.map((p: any) => p !== blank[0] ? p : {
     ...p, valor_total: rest(discount), calculado: true,
