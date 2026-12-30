@@ -36,10 +36,11 @@ const productSchema = {
     unidade: { type: "string", enum: [...units] },
     preco_unitario: { type: "number" },
     desconto: { type: "number" },
+    preco_cheio: { type: "number" },
     valor_total: { type: "number" },
     confianca: { type: "number" },
   },
-  required: ["descricao_original", "nome_normalizado", "marca", "quantidade", "conteudo_embalagem", "unidade", "preco_unitario", "desconto", "valor_total", "confianca"],
+  required: ["descricao_original", "nome_normalizado", "marca", "quantidade", "conteudo_embalagem", "unidade", "preco_unitario", "desconto", "preco_cheio", "valor_total", "confianca"],
 };
 const invoiceSchema = {
   type: "object", additionalProperties: false,
@@ -48,12 +49,13 @@ const invoiceSchema = {
     data_compra: { type: "string" },
     taxas: { type: "number" },
     desconto_pedido: { type: "number" },
+    reembolso: { type: "number" },
     valor_total: { type: "number" },
     quantidade_itens_impressa: { type: "number" },
     confianca_leitura: { type: "number" },
     produtos: { type: "array", items: productSchema },
   },
-  required: ["estabelecimento", "data_compra", "taxas", "desconto_pedido", "valor_total", "quantidade_itens_impressa", "confianca_leitura", "produtos"],
+  required: ["estabelecimento", "data_compra", "taxas", "desconto_pedido", "reembolso", "valor_total", "quantidade_itens_impressa", "confianca_leitura", "produtos"],
 };
 
 function reply(body: unknown, status = 200, stage = "complete", extra: Record<string, string> = {}) {
@@ -103,6 +105,7 @@ function normalize(raw: any) {
     data_compra: typeof raw?.data_compra === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.data_compra) ? raw.data_compra : "",
     taxas: Number.isFinite(raw?.taxas) ? Math.abs(raw.taxas) : 0,
     desconto_pedido: Number.isFinite(raw?.desconto_pedido) ? Math.abs(raw.desconto_pedido) : 0,
+    reembolso: Number.isFinite(raw?.reembolso) ? Math.abs(raw.reembolso) : 0,
     valor_total: Number.isFinite(raw?.valor_total) ? raw.valor_total : 0,
     quantidade_itens_impressa: Number.isInteger(raw?.quantidade_itens_impressa) && raw.quantidade_itens_impressa > 0 ? raw.quantidade_itens_impressa : 0,
     confianca_leitura: clamp(raw?.confianca_leitura),
@@ -115,7 +118,9 @@ function normalize(raw: any) {
       unidade: units.includes(x?.unidade) ? x.unidade : "un",
       preco_unitario: Number.isFinite(x?.preco_unitario) ? x.preco_unitario : 0,
       desconto: Number.isFinite(x?.desconto) ? x.desconto : 0,
+      preco_cheio: Number.isFinite(x?.preco_cheio) ? x.preco_cheio : 0,
       valor_total: Number.isFinite(x?.valor_total) ? x.valor_total : 0,
+      calculado: false,
       confianca: clamp(x?.confianca),
     })),
   };
@@ -128,6 +133,27 @@ const cents = (n: number) => Math.round(n * 100) / 100;
 function dropRefund(x: Reading): Reading {
   const base = x.produtos.reduce((a: number, p: any) => a + p.valor_total, 0) + x.taxas, off = (d: number) => Math.abs(cents(base - d - x.valor_total));
   return x.desconto_pedido > 0 && x.valor_total > 0 && off(0) <= 0.02 && off(x.desconto_pedido) > 0.02 ? { ...x, desconto_pedido: 0 } : x;
+}
+// A Rappi lista no resumo descontos que já estão no preço promocional dos itens, e não mostra o total de itens por peso.
+// 1. Tira do desconto do pedido a parte que já está nos itens. 2. Se falta o total de um único item, calcula pelo que sobra.
+function settleOrder(x: Reading): Reading {
+  if (!(x.valor_total > 0)) return x;
+  const lines = x.produtos.reduce((a: number, p: any) => a + p.valor_total, 0), blank = x.produtos.filter((p: any) => !(p.valor_total > 0));
+  const promo = cents(x.produtos.reduce((a: number, p: any) => a + (p.valor_total > 0 && p.preco_cheio > 0 ? Math.max(0, p.preco_cheio * p.quantidade - p.valor_total) : 0), 0));
+  const rest = (d: number) => cents(x.valor_total - x.taxas + d - lines);
+  let discount = x.desconto_pedido;
+  if (promo > 0 && promo <= discount + 0.02) {
+    const net = Math.max(0, cents(discount - promo));
+    if (blank.length === 1 ? rest(net) > 0 : Math.abs(rest(net)) < Math.abs(rest(discount))) discount = net;
+  }
+  // Item por peso que veio menor: a Rappi devolve a diferença e a lista também como desconto.
+  if (blank.length === 1 && x.reembolso > 0 && discount >= x.reembolso && rest(discount) > x.reembolso) discount = cents(discount - x.reembolso);
+  let produtos = x.produtos;
+  if (blank.length === 1 && rest(discount) > 0) produtos = x.produtos.map((p: any) => p !== blank[0] ? p : {
+    ...p, valor_total: rest(discount), calculado: true,
+    ...(p.preco_unitario > 0 && ["kg", "g"].includes(p.unidade) && p.conteudo_embalagem === 1 ? { quantidade: Math.round(rest(discount) / p.preco_unitario * 1000) / 1000 } : {}),
+  });
+  return { ...x, desconto_pedido: discount, produtos };
 }
 // Contas que a própria nota permite conferir: soma dos itens, quantidade de linhas e quantidade × preço.
 function audit(x: Reading) {
@@ -221,7 +247,7 @@ Deno.serve(async (req: Request) => {
 
     stage = "openai_request";
     log("openai_request_started", { mime, bytes: size, pages: 1 + extra.length, filename: filename.slice(0, 100) });
-    const prompt = `Transcreva este documento fiscal brasileiro (cupom NFC-e, DANFE, nota de supermercado, recibo) ou pedido de aplicativo de entrega (print do iFood e similares). É uma transcrição, não uma interpretação.
+    const prompt = `Transcreva este documento fiscal brasileiro (cupom NFC-e, DANFE, nota de supermercado, recibo) ou pedido de aplicativo de entrega (print do iFood, da Rappi e similares). É uma transcrição, não uma interpretação.
 
 COMO LER O CUPOM: cada produto costuma ocupar duas linhas. A primeira traz número sequencial, código e descrição. A segunda traz quantidade, unidade, "x", preço unitário e, à direita, o total da linha. Associe cada descrição à linha de valores que vem logo ABAIXO dela, nunca à de outro produto. Siga a numeração (001, 002, 003...) sem pular nem juntar itens.
 
@@ -230,11 +256,16 @@ COMO LER UM PEDIDO DE APLICATIVO (print):
 - estabelecimento: a loja do pedido, não o nome do aplicativo.
 - Item marcado "Indisponível" ou com nome e preço riscados NÃO foi entregue: não inclua.
 - Quando houver dois números ou dois preços e um estiver riscado, use sempre o que NÃO está riscado.
-- O preço mostrado é o total da linha (quantidade já incluída): valor_total é esse preço e preco_unitario é ele dividido pela quantidade.
+- No iFood, o preço mostrado é o total da linha (quantidade já incluída): valor_total é esse preço e preco_unitario é ele dividido pela quantidade.
+- Na Rappi (telas com "Encontrados", "Alterados", "Excluídos" e "Custo total"), o preço mostrado é de UMA unidade: preco_unitario é esse preço e valor_total é ele vezes a quantidade. Itens em "Excluídos" não vieram: não inclua. Inclua "Encontrados" e "Alterados".
+- Preço por peso ("R$17,24/kg") sem o peso nem o total: preco_unitario é o preço do quilo, unidade kg, quantidade 1, conteudo_embalagem 1 e valor_total 0. Não invente o peso.
+- preco_cheio: o preço de UMA unidade antes da promoção, riscado ao lado do preço novo (aparece com selo como "-40%"). Sem promoção, 0.
 - conteudo_embalagem e unidade: use o tamanho que está no nome do produto.
 - taxas: some taxa de entrega, taxa de serviço, taxa de pedido mínimo, gorjeta e semelhantes. "Grátis" é 0.
-- desconto_pedido: some cupons e descontos do pedido, como número positivo. "Desconto em itens indisponíveis" NÃO entra: é a devolução de itens que você já deixou de fora.
-- valor_total: o "Total" final, o que foi pago. Se ele não aparecer em nenhuma imagem, use 0.
+- desconto_pedido: some TODOS os descontos e cupons listados no resumo de valores, como número positivo. "Desconto em itens indisponíveis" NÃO entra: é a devolução de itens que você já deixou de fora.
+- reembolso: valor de "Reembolso" em transações, ou 0. Não o subtraia de nada.
+- Data sem ano ("16 out"): use o ano mais recente em que essa data já passou. Hoje é ${new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" })}.
+- valor_total: o "Total" ou "Total pago" final, o que foi pago. Se ele não aparecer em nenhuma imagem, use 0.
 - Confira: soma dos itens entregues + taxas - desconto_pedido = Total (o aplicativo pode arredondar 1 centavo).
 
 REGRAS:
@@ -292,7 +323,7 @@ REGRAS:
           failure = reply({ sucesso: false, erro: "A IA não devolveu uma leitura válida. Nenhuma compra foi registrada. Tente de novo." }, 502, "parse_openai_response");
           return null;
         }
-        const leitura = dropRefund(normalize(parsed)), check = audit(leitura);
+        const leitura = settleOrder(dropRefund(normalize(parsed))), check = audit(leitura);
         log("extraction_complete", { model, detail, retry: !!note, responseId: aiData?.id || null, productsCount: leitura.produtos.length, printedCount: leitura.quantidade_itens_impressa, invoiceTotal: leitura.valor_total, itemsTotal: check.sum, difference: check.difference, elapsedMs: Date.now() - started, usage: aiData?.usage || null });
         return { leitura, aiData };
       }
