@@ -1,4 +1,4 @@
-// Despensa-ai v1.7.1 — redesign: gastos em forma de cupom fiscal
+// Despensa-ai v1.8.0 — redesign: gastos em forma de cupom fiscal
 // Script clássico com defer: permite abrir por Live Server e também evita
 // o bloqueio de módulos ES quando o usuário abre index.html diretamente.
 window.addEventListener('error', (event) => {
@@ -1334,10 +1334,11 @@ async function refreshAuthState(){
  $('#logoutButton').hidden=!logged;
  $('#householdBox').hidden=!logged;
  $('#sessionInfo').textContent=logged?'Autenticado como '+session.user.email+'.':'Nenhuma sessão ativa.';
- $('#authFeedback').textContent=logged?'Login confirmado pelo Supabase.': 'Use o e-mail e a senha do usuário criado no painel Authentication → Users.';
+ $('#authFeedback').textContent=logged?'Login confirmado pelo Supabase.': 'Entre com o seu e-mail e a sua senha.';
+ signedIn=logged;renderInviteForm();
  if(logged) await loadHouseholds();
 }
-async function loadHouseholds(){if(!supabaseClient)return;cloudReady=false;activeHousehold=null;const {data,error}=await supabaseClient.from('households').select('id,name,created_at').order('created_at',{ascending:true});if(error){$('#householdFeedback').textContent='Não foi possível consultar residências: '+error.message;return;}if(data?.length){activeHousehold=data[0].id;$('#householdFeedback').textContent='Residência ativa: '+data[0].name+'.';$('#householdForm').hidden=true;await loadCloudData();}else{$('#householdForm').hidden=false;$('#householdFeedback').textContent='Nenhuma residência vinculada a este usuário. Crie a primeira abaixo.';}updateConnection();}
+async function loadHouseholds(){if(!supabaseClient)return;noHousehold=false;cloudReady=false;activeHousehold=null;$('#membersBox').hidden=true;$('#inviteResult').hidden=true;const {data,error}=await supabaseClient.from('households').select('id,name,created_at').order('created_at',{ascending:true});if(error){$('#householdFeedback').textContent='Não foi possível consultar residências: '+error.message;return;}if(data?.length){activeHousehold=data[0].id;$('#householdFeedback').textContent='Residência ativa: '+data[0].name+'.';$('#householdForm').hidden=true;renderInviteForm();loadMembers();await loadCloudData();}else{noHousehold=true;renderInviteForm();$('#householdForm').hidden=false;$('#householdFeedback').textContent='Sua conta ainda não está ligada a uma residência. Use um convite ou crie a sua.';}updateConnection();}
 // O Supabase devolve no máximo 1.000 linhas por consulta; busca página a página.
 async function fetchAll(table,columns,orderBy){
  const all=[];
@@ -1373,6 +1374,80 @@ $('#householdForm').onsubmit=async e=>{
  $('#householdFeedback').textContent='Residência criada com sucesso. Identificador: '+data+'. Seu usuário foi vinculado como proprietário.';
  $('#householdForm').hidden=true;await loadHouseholds();
 };
+// Convites: o link leva o código depois do #, que não é enviado ao servidor do site.
+let signedIn=false,noHousehold=false,inviteOpen=false,pendingInvite=(new URLSearchParams(location.hash.slice(1)).get('convite')||'').slice(0,20);
+window.addEventListener('hashchange',()=>{if(location.hash.includes('convite='))location.reload()});
+function renderInviteForm(){
+ const joined=signedIn&&!noHousehold;
+ $('#haveInvite').hidden=signedIn||inviteOpen;
+ $('#inviteForm').hidden=joined||!(signedIn||inviteOpen);
+ $$('.invite-new').forEach(x=>{x.hidden=signedIn;const i=x.querySelector('input');if(i)i.disabled=signedIn});
+ const inviting=!signedIn&&inviteOpen;
+ $('#loginForm').hidden=$('#authFeedback').hidden=$('#sessionInfo').hidden=inviting;$('#haveAccount').hidden=signedIn;
+ $('#authTitle').textContent=inviting?'Entrar com convite':signedIn?'Sua conta':'Entrar';
+ $('#inviteSubmit').textContent=signedIn?'Entrar na residência':'Criar conta e entrar';
+ if(signedIn)$('#inviteFeedback').textContent='';
+ if(joined&&activeHousehold&&pendingInvite){$('#inviteFeedback').textContent='Esta conta já participa de uma residência. Para usar o convite, saia e entre com outra conta.';pendingInvite=''}
+}
+$('#haveInvite').onclick=()=>{inviteOpen=true;$('#inviteFeedback').textContent='';renderInviteForm();$('#inviteCode').focus()};
+$('#haveAccount').onclick=()=>{inviteOpen=false;$('#inviteFeedback').textContent='Entre com a sua conta. O código do convite fica guardado para o próximo passo.';renderInviteForm();$('#authEmail').focus()};
+$('#inviteForm').onsubmit=async e=>{
+ e.preventDefault();
+ const out=$('#inviteFeedback'),button=$('#inviteSubmit'),code=$('#inviteCode').value.trim();
+ if(!supabaseClient){out.textContent='Sem conexão com a nuvem. Confira a internet e tente de novo.';return}
+ button.disabled=true;out.textContent=signedIn?'Entrando na residência...':'Criando sua conta...';
+ try{
+  let name;
+  if(signedIn){const {data,error}=await supabaseClient.rpc('accept_household_invite',{p_code:code});if(error)throw error;name=data}
+  else{
+   const email=$('#inviteEmail').value.trim(),password=$('#invitePassword').value;
+   const r=await fetch(db.settings.url+'/functions/v1/aceitar-convite',{method:'POST',headers:{'Content-Type':'application/json',apikey:db.settings.key},body:JSON.stringify({convite:code,email,senha:password})});
+   const body=await r.json().catch(()=>({}));
+   if(!r.ok){if(body.ja_tem_conta){$('#authEmail').value=email;inviteOpen=false;renderInviteForm()}throw new Error(body.erro||'O servidor respondeu com erro '+r.status+'.')}
+   name=body.residencia;
+   const {error}=await supabaseClient.auth.signInWithPassword({email,password});
+   if(error){pendingInvite='';inviteOpen=false;$('#authEmail').value=email;$('#invitePassword').value='';renderInviteForm();out.textContent='Conta criada. Agora entre com seu e-mail e sua senha.';return}
+  }
+  pendingInvite='';inviteOpen=false;$('#inviteForm').reset();out.textContent='';
+  await refreshAuthState();toast('Pronto! Você entrou em '+name+'.');
+ }catch(err){out.textContent=err.message==='Failed to fetch'?'Sem conexão. Confira a internet e tente de novo.':err.message}
+ finally{button.disabled=false}
+};
+async function loadMembers(){
+ const house=activeHousehold;
+ const {data,error}=await supabaseClient.rpc('list_household_members',{p_household_id:house});
+ if(house!==activeHousehold||!Array.isArray(data)||error)return;
+ const owner=data.some(m=>m.is_me&&m.role==='owner');
+ $('#createInvite').hidden=!owner;$('#membersBox').hidden=false;
+ $('#membersList').replaceChildren(...data.map(m=>{
+  const li=document.createElement('li');
+  li.innerHTML=`<span>${esc(m.email)}${m.is_me?' (você)':''}<small>${m.role==='owner'?'Dono da residência':'Membro'}</small></span>`;
+  if(owner&&!m.is_me&&m.role!=='owner'){const b=document.createElement('button');b.type='button';b.className='text-btn';b.textContent='Remover';b.setAttribute('aria-label','Remover '+m.email);b.onclick=()=>removeMember(m,b);li.append(b)}
+  return li}));
+}
+async function removeMember(m,button){
+ if(!confirm(`Remover ${m.email}? A pessoa perde o acesso a esta residência. As compras que ela lançou continuam aqui.`))return;
+ button.disabled=true;
+ const {error}=await supabaseClient.rpc('remove_household_member',{p_household_id:activeHousehold,p_user_id:m.user_id});
+ if(error){button.disabled=false;$('#membersFeedback').textContent='Não foi possível remover: '+error.message;return}
+ $('#membersFeedback').textContent='';toast('Acesso removido.');await loadMembers();
+}
+let inviteLink='';
+$('#createInvite').onclick=async()=>{
+ const b=$('#createInvite');b.disabled=true;$('#membersFeedback').textContent='';
+ const {data,error}=await supabaseClient.rpc('create_household_invite',{p_household_id:activeHousehold});
+ b.disabled=false;
+ if(error){$('#membersFeedback').textContent='Não foi possível criar o convite: '+error.message;return}
+ inviteLink=location.origin+location.pathname+'#convite='+data.code;
+ $('#inviteShown').textContent=data.code;$('#inviteUntil').textContent=new Date(data.expires_at).toLocaleDateString('pt-BR');
+ b.textContent='Criar outro convite';b.className='secondary';$('#inviteResult').hidden=false;
+};
+const copyInvite=async()=>{try{await navigator.clipboard.writeText(inviteLink);toast('Link copiado.')}catch{$('#membersFeedback').textContent='Copie o link: '+inviteLink}};
+$('#copyInvite').onclick=copyInvite;
+$('#shareInvite').onclick=async()=>{
+ if(!navigator.share)return copyInvite();
+ try{await navigator.share({title:'Convite para o Despensa',text:'Entre na nossa residência no Despensa:',url:inviteLink})}catch(err){if(err.name!=='AbortError')copyInvite()}
+};
 $('#clearData').onclick=()=>{if(confirm('Apagar todos os dados locais deste aplicativo? Esta ação não pode ser desfeita.')){localStorage.removeItem(KEY);db=load();db.settings=withDefaultSettings(db.settings);render();toast('Dados locais apagados.')}};
 let authChecked=false;
 // Sem login o app não lê nota nem grava: avisa em qualquer tela, com o próximo passo.
@@ -1384,6 +1459,7 @@ function updateAuthNotice(){
 $('#authNotice').onclick=()=>page('settings');
 function updateConnection(){$('#connection').textContent=cloudReady?'Sincronizado':'Fora da nuvem';$('#connection').classList.toggle('off',!cloudReady);updateAuthNotice();if(db.settings.url){$('#sbUrl').value=db.settings.url;$('#sbKey').value=db.settings.key||'';$('#aiEndpoint').value=db.settings.aiEndpoint||`${db.settings.url}/functions/v1/hyper-processor`}}
 render();renderVoices();
+if(pendingInvite){history.replaceState(null,'',location.pathname+location.search);inviteOpen=true;$('#inviteCode').value=pendingInvite;page('settings')}
 initSupabase().finally(()=>{authChecked=true;updateConnection()});
 
 // Service worker desativado nesta versão para impedir cache de arquivos antigos durante a configuração.
