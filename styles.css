@@ -323,3 +323,10 @@ body:is([data-page=silvinho],[data-page=tutorial],[data-page=lista],[data-page=n
 .chapters time{flex:none;width:38px;color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}.chapters span{flex:1;min-width:0}.chapters em{flex:none;padding:1px 10px;border-radius:99px;background:var(--bg);color:var(--muted);font-size:13px;font-style:normal}.chapters em.uses{background:var(--yellow);color:var(--ink)}
 .date-doubt{display:block;margin-top:6px;color:var(--warn);font-size:14px;font-weight:600}.receipt-empty #openTutorial{margin-top:14px}
 @media(max-width:760px){.tutorial{grid-template-columns:minmax(0,1fr);gap:20px}}
+
+/* Taxas, descontos e valor pago */
+.purchase-card .text-btn.adjust{color:var(--indigo);text-decoration-color:#2b2a8c55}
+.paid-fields{margin-top:14px}
+.paid-gap{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:14px 16px;border-radius:12px;background:var(--warn-bg);color:var(--warn)}
+.paid-gap[hidden]{display:none}.paid-gap p{margin:0;font-weight:600}
+.paid-result{margin:0}.paid-result strong{font:400 22px var(--display);letter-spacing:-.02em}

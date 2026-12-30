@@ -1,5 +1,6 @@
 // Despensa-ai — Supabase Edge Function: hyper-processor
-// Contract: POST JSON { arquivo_base64, tipo_mime, nome_arquivo }
+// Contract: POST JSON { arquivo_base64, tipo_mime, nome_arquivo, paginas? }
+// paginas: até 3 imagens extras do MESMO documento, na ordem (prints de um pedido de aplicativo).
 // Returns the frontend contract. Never writes to the database.
 
 // Fotos e PDFs usam o mesmo modelo. Se uma opção for recusada, a função tenta a seguinte da lista.
@@ -12,6 +13,7 @@ const PHOTO_ATTEMPTS: Attempt[] = [
   { model: MODEL, detail: "high", effort: "low" },
 ];
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
+const MAX_EXTRA_PAGES = 3;
 const TOTAL_TIMEOUT_MS = 80_000;
 const RETRY_UNTIL_MS = 35_000; // só faz a segunda leitura se ainda houver tempo
 
@@ -44,12 +46,14 @@ const invoiceSchema = {
   properties: {
     estabelecimento: { type: "string" },
     data_compra: { type: "string" },
+    taxas: { type: "number" },
+    desconto_pedido: { type: "number" },
     valor_total: { type: "number" },
     quantidade_itens_impressa: { type: "number" },
     confianca_leitura: { type: "number" },
     produtos: { type: "array", items: productSchema },
   },
-  required: ["estabelecimento", "data_compra", "valor_total", "quantidade_itens_impressa", "confianca_leitura", "produtos"],
+  required: ["estabelecimento", "data_compra", "taxas", "desconto_pedido", "valor_total", "quantidade_itens_impressa", "confianca_leitura", "produtos"],
 };
 
 function reply(body: unknown, status = 200, stage = "complete", extra: Record<string, string> = {}) {
@@ -97,6 +101,8 @@ function normalize(raw: any) {
   return {
     estabelecimento: typeof raw?.estabelecimento === "string" ? raw.estabelecimento : "",
     data_compra: typeof raw?.data_compra === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.data_compra) ? raw.data_compra : "",
+    taxas: Number.isFinite(raw?.taxas) ? Math.abs(raw.taxas) : 0,
+    desconto_pedido: Number.isFinite(raw?.desconto_pedido) ? Math.abs(raw.desconto_pedido) : 0,
     valor_total: Number.isFinite(raw?.valor_total) ? raw.valor_total : 0,
     quantidade_itens_impressa: Number.isInteger(raw?.quantidade_itens_impressa) && raw.quantidade_itens_impressa > 0 ? raw.quantidade_itens_impressa : 0,
     confianca_leitura: clamp(raw?.confianca_leitura),
@@ -116,14 +122,21 @@ function normalize(raw: any) {
 }
 
 type Reading = ReturnType<typeof normalize>;
+const cents = (n: number) => Math.round(n * 100) / 100;
+// O iFood lista como "desconto" o estorno de itens que não vieram. Eles já ficam fora da lista:
+// se a conta fecha sem esse desconto, ele não é um desconto de verdade.
+function dropRefund(x: Reading): Reading {
+  const base = x.produtos.reduce((a: number, p: any) => a + p.valor_total, 0) + x.taxas, off = (d: number) => Math.abs(cents(base - d - x.valor_total));
+  return x.desconto_pedido > 0 && x.valor_total > 0 && off(0) <= 0.02 && off(x.desconto_pedido) > 0.02 ? { ...x, desconto_pedido: 0 } : x;
+}
 // Contas que a própria nota permite conferir: soma dos itens, quantidade de linhas e quantidade × preço.
 function audit(x: Reading) {
   const sum = Math.round(x.produtos.reduce((a: number, p: any) => a + p.valor_total, 0) * 100) / 100;
-  const difference = Math.round((sum - x.valor_total) * 100) / 100;
+  const difference = cents(sum + x.taxas - x.desconto_pedido - x.valor_total);
   const missing = x.quantidade_itens_impressa ? x.quantidade_itens_impressa - x.produtos.length : 0;
   const wrongLines = x.produtos.filter((p: any) => p.preco_unitario > 0 && Math.abs(p.quantidade * p.preco_unitario - p.desconto - p.valor_total) > Math.max(0.05, p.valor_total * 0.02)).map((p: any) => p.descricao_original);
   const score = (x.valor_total > 0 ? Math.abs(difference) / x.valor_total : 1) + Math.abs(missing) * 0.1 + wrongLines.length * 0.05;
-  return { sum, difference, missing, wrongLines, score, ok: x.valor_total > 0 && Math.abs(difference) < 0.02 && !wrongLines.length };
+  return { sum, difference, missing, wrongLines, score, ok: x.valor_total > 0 && Math.abs(difference) <= 0.02 && !wrongLines.length };
 }
 
 Deno.serve(async (req: Request) => {
@@ -188,14 +201,41 @@ Deno.serve(async (req: Request) => {
     if (size <= 0) return reply({ sucesso: false, erro: "O arquivo está vazio." }, 400, stage);
     if (size > MAX_FILE_BYTES) return reply({ sucesso: false, erro: "Arquivo acima de 15 MB. Reduza o arquivo e tente novamente." }, 413, stage);
 
+    const extra: { mime: string; b64: string }[] = [];
+    if (body.paginas !== undefined) {
+      if (!Array.isArray(body.paginas) || body.paginas.length > MAX_EXTRA_PAGES || !mime.startsWith("image/"))
+        return reply({ sucesso: false, erro: `Envie no máximo ${MAX_EXTRA_PAGES + 1} imagens do mesmo pedido.` }, 400, stage);
+      let total = size;
+      for (const p of body.paginas) {
+        const data = typeof p?.arquivo_base64 === "string" ? stripDataUrl(p.arquivo_base64) : "";
+        if (!["image/jpeg", "image/png", "image/webp"].includes(p?.tipo_mime) || !data || !/^[A-Za-z0-9+/]*={0,2}$/.test(data) || data.length % 4 === 1)
+          return reply({ sucesso: false, erro: "Uma das imagens chegou em formato inválido." }, 400, stage);
+        total += byteLength(data);
+        extra.push({ mime: p.tipo_mime, b64: data });
+      }
+      if (total > MAX_FILE_BYTES) return reply({ sucesso: false, erro: "As imagens somam mais de 15 MB." }, 413, stage);
+    }
+
     const openAiKey = Deno.env.get("OPENAI_API_KEY");
     if (!openAiKey) return reply({ sucesso: false, erro: "A secret OPENAI_API_KEY não está configurada." }, 500, "configuration");
 
     stage = "openai_request";
-    log("openai_request_started", { mime, bytes: size, filename: filename.slice(0, 100) });
-    const prompt = `Transcreva este documento fiscal brasileiro (cupom NFC-e, DANFE, nota de supermercado ou recibo). É uma transcrição, não uma interpretação.
+    log("openai_request_started", { mime, bytes: size, pages: 1 + extra.length, filename: filename.slice(0, 100) });
+    const prompt = `Transcreva este documento fiscal brasileiro (cupom NFC-e, DANFE, nota de supermercado, recibo) ou pedido de aplicativo de entrega (print do iFood e similares). É uma transcrição, não uma interpretação.
 
 COMO LER O CUPOM: cada produto costuma ocupar duas linhas. A primeira traz número sequencial, código e descrição. A segunda traz quantidade, unidade, "x", preço unitário e, à direita, o total da linha. Associe cada descrição à linha de valores que vem logo ABAIXO dela, nunca à de outro produto. Siga a numeração (001, 002, 003...) sem pular nem juntar itens.
+
+COMO LER UM PEDIDO DE APLICATIVO (print):
+- Pode haver mais de uma imagem do MESMO pedido, em ordem de rolagem. O fim de uma pode repetir o começo da outra: um produto que aparece nas duas, às vezes cortado, é UM só item.
+- estabelecimento: a loja do pedido, não o nome do aplicativo.
+- Item marcado "Indisponível" ou com nome e preço riscados NÃO foi entregue: não inclua.
+- Quando houver dois números ou dois preços e um estiver riscado, use sempre o que NÃO está riscado.
+- O preço mostrado é o total da linha (quantidade já incluída): valor_total é esse preço e preco_unitario é ele dividido pela quantidade.
+- conteudo_embalagem e unidade: use o tamanho que está no nome do produto.
+- taxas: some taxa de entrega, taxa de serviço, taxa de pedido mínimo, gorjeta e semelhantes. "Grátis" é 0.
+- desconto_pedido: some cupons e descontos do pedido, como número positivo. "Desconto em itens indisponíveis" NÃO entra: é a devolução de itens que você já deixou de fora.
+- valor_total: o "Total" final, o que foi pago. Se ele não aparecer em nenhuma imagem, use 0.
+- Confira: soma dos itens entregues + taxas - desconto_pedido = Total (o aplicativo pode arredondar 1 centavo).
 
 REGRAS:
 - Extraia TODAS as linhas de produtos, inclusive repetidas.
@@ -204,9 +244,10 @@ REGRAS:
 - quantidade: número de embalagens ou unidades compradas ("2,000UN x 2,29" é 2). Em produto vendido a peso ("0,365KG x 10,99"), quantidade é o peso cobrado (0.365), conteudo_embalagem é 1 e unidade é kg.
 - conteudo_embalagem e unidade: peso ou volume de cada embalagem quando estiver impresso ("600ML" é 600 e ml). Sem essa informação, use 1 e un.
 - preco_unitario: o valor depois do "x". valor_total: o total impresso da linha, já com desconto. desconto: o desconto da linha, ou 0.
+- Em cupom ou nota, taxas é acréscimo ou frete somado ao total, e desconto_pedido é o desconto geral que ainda não está nas linhas dos itens; sem isso, 0 nos dois.
 - valor_total da nota: o total a pagar. quantidade_itens_impressa: o número em "QTDE. TOTAL DE ITENS", ou 0 se não aparecer.
 - data_compra em YYYY-MM-DD, ou vazio se a data não aparecer. Não inclua tributos, pagamento ou troco como produtos.
-- Antes de responder, confira: quantidade × preço bate com o total de cada linha, e a soma das linhas bate com o total da nota. Se não bater, releia. Não ajuste valores para fechar a conta.
+- Antes de responder, confira: quantidade × preço bate com o total de cada linha, e a soma das linhas, mais taxas, menos desconto_pedido, bate com o total. Se não bater, releia. Não ajuste valores para fechar a conta.
 - Se a imagem estiver ilegível, retorne produtos vazio em vez de inventar.`;
 
     const remaining = () => TOTAL_TIMEOUT_MS - (Date.now() - started);
@@ -225,7 +266,7 @@ REGRAS:
           headers: { Authorization: `Bearer ${openAiKey}`, "Content-Type": "application/json" },
           body: JSON.stringify({
             model, instructions: prompt,
-            input: [{ role: "user", content: [...(note ? [{ type: "input_text", text: note }] : []), fileContent] }],
+            input: [{ role: "user", content: [...(note ? [{ type: "input_text", text: note }] : []), fileContent, ...extra.map(p => ({ type: "input_image", image_url: `data:${p.mime};base64,${p.b64}`, detail }))] }],
             text: { format: { type: "json_schema", name: "leitura_nota_fiscal", strict: true, schema: invoiceSchema } },
             ...(effort ? { reasoning: { effort } } : {}),
             store: false,
@@ -251,7 +292,7 @@ REGRAS:
           failure = reply({ sucesso: false, erro: "A IA não devolveu uma leitura válida. Nenhuma compra foi registrada. Tente de novo." }, 502, "parse_openai_response");
           return null;
         }
-        const leitura = normalize(parsed), check = audit(leitura);
+        const leitura = dropRefund(normalize(parsed)), check = audit(leitura);
         log("extraction_complete", { model, detail, retry: !!note, responseId: aiData?.id || null, productsCount: leitura.produtos.length, printedCount: leitura.quantidade_itens_impressa, invoiceTotal: leitura.valor_total, itemsTotal: check.sum, difference: check.difference, elapsedMs: Date.now() - started, usage: aiData?.usage || null });
         return { leitura, aiData };
       }
@@ -264,7 +305,7 @@ REGRAS:
     // As contas não fecham: pede uma releitura dizendo o que está errado e fica com a melhor das duas.
     if (!check.ok && mime !== "application/pdf" && best.leitura.produtos.length && Date.now() - started < RETRY_UNTIL_MS) {
       stage = "second_reading";
-      const note = `Uma leitura anterior deste cupom tem erros. Soma dos itens: ${check.sum}. Total da nota: ${best.leitura.valor_total}. Itens lidos: ${best.leitura.produtos.length}${best.leitura.quantidade_itens_impressa ? ` de ${best.leitura.quantidade_itens_impressa}` : ""}. Leia de novo do zero, linha por linha, sem confiar na leitura anterior.`;
+      const note = `Uma leitura anterior deste cupom tem erros. Soma dos itens: ${check.sum}. Taxas: ${best.leitura.taxas}. Desconto: ${best.leitura.desconto_pedido}. Total: ${best.leitura.valor_total}. Itens lidos: ${best.leitura.produtos.length}${best.leitura.quantidade_itens_impressa ? ` de ${best.leitura.quantidade_itens_impressa}` : ""}. Leia de novo do zero, linha por linha, sem confiar na leitura anterior.`;
       const second = await read(note).catch(e => { log("second_reading_failed", { message: String((e as Error)?.message || e).slice(0, 200) }); return null; });
       if (second && second.leitura.produtos.length) { const c = audit(second.leitura); if (c.score < check.score) { best = second; check = c; } }
     }
