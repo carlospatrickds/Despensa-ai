@@ -1,4 +1,4 @@
-Versão do aplicativo: 1.8.0 | Endpoint hyper-processor: 0.7.6
+Versão do aplicativo: 1.8.1 | Endpoint hyper-processor: 0.7.6
 
 # Despensa — Controle inteligente de compras e estoque (MVP 0.4)
 
@@ -229,3 +229,6 @@ Painel mensal com seleção de competência e Kanban semanal de compras registra
 - Em **Conta**, quem criou a residência vê quem participa, envia convites e remove pessoas. O convite vale 7 dias e só serve uma vez.
 - Quem recebe o link cria a própria conta (e-mail e senha) e já entra na residência; não é preciso usar o painel do Supabase.
 - **Exige**, antes de publicar o site: `supabase/migration_convites_v1_8_0.sql` e a função `aceitar-convite`, publicada com `verify_jwt = false` (quem autoriza é o convite).
+
+## v1.8.1 — fígado e outros cortes
+- Fígado, miúdos e mais cortes de carne entram em **Proteínas animais** (antes, iam para Outros). Só o dicionário muda; o banco e as funções ficam iguais.
