@@ -2,9 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="application-version" content="1.6.3">
+<meta name="application-version" content="1.7.0">
 <meta name="theme-color" content="#2b2a8c"><meta name="description" content="Controle inteligente de compras, estoque e consumo doméstico">
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="assets/icone.svg" type="image/svg+xml"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:wght@400;500;600;700&display=swap"><link rel="stylesheet" href="styles.css?v=1.6.3">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="assets/icone.svg" type="image/svg+xml"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:wght@400;500;600;700&display=swap"><link rel="stylesheet" href="styles.css?v=1.7.0">
 <title>Despensa — Compras & Estoque</title>
 </head>
 <body>
@@ -74,7 +74,7 @@
  <div class="page-head"><div><h1>Registrar compra</h1><p class="muted">Fotografe, envie o arquivo ou diga o que comprou. Os itens são preenchidos para você conferir.</p></div></div>
  <div class="upload-grid">
   <label class="upload-card main-upload"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg><span><strong>Fotografar nota</strong><small>Abre a câmera do celular</small></span><input id="cameraInput" type="file" accept="image/*" capture="environment"></label>
-  <label class="upload-card"><svg class="ic" aria-hidden="true"><use href="#i-arquivo"/></svg><span><strong>Escolher arquivo</strong><small>PDF, JPG ou PNG de até 15 MB</small></span><input id="fileInput" type="file" accept="application/pdf,image/*" multiple></label>
+  <label class="upload-card"><svg class="ic" aria-hidden="true"><use href="#i-arquivo"/></svg><span><strong>Escolher arquivo</strong><small>PDF, foto ou até 4 prints do iFood</small></span><input id="fileInput" type="file" accept="application/pdf,image/*" multiple></label>
   <button type="button" class="upload-card" id="goManual"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg><span><strong>Falar ou digitar</strong><small>Para compra sem nota</small></span></button>
  </div>
  <div id="fileNames" class="file-names" aria-live="polite"></div>
@@ -92,7 +92,9 @@
    <div class="form-grid ai-fields">
     <label>Estabelecimento<input id="aiMerchant" placeholder="Não identificado"></label>
     <label>Data da compra<input id="aiDate" type="date" aria-describedby="aiDateHint"><small class="date-doubt" id="aiDateHint" hidden></small></label>
-    <label>Total da nota (R$)<input id="aiTotal" type="number" min="0" step="0.01"></label>
+    <label>Taxas (R$)<input id="aiFees" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></label>
+    <label>Descontos (R$)<input id="aiDiscount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></label>
+    <label>Total pago (R$)<input id="aiTotal" type="number" inputmode="decimal" min="0" step="0.01"></label>
    </div>
    <p id="aiSummaryCount" class="muted"></p>
    <button class="primary" type="button" id="confirmAiSummary">Ver os itens</button>
@@ -120,13 +122,20 @@
   <form id="purchaseForm" class="form-grid">
    <label>Mercado / estabelecimento<input id="market" required placeholder="Ex.: Supermercado Central"></label>
    <label>Data da compra<input id="purchaseDate" type="date" required></label>
-   <label>Valor total da nota (R$)<input id="invoiceTotal" type="number" min="0" step=".01" placeholder="Vazio = soma dos itens"></label>
-   <label>Observação<input id="purchaseNote" placeholder="Opcional"></label>
+   <label>Observação<input id="purchaseNote" placeholder="Ex.: iFood, cupom de R$ 10"></label>
   </form>
   <h3 class="purchase-items-title">Itens</h3>
   <div id="purchaseItems" class="purchase-items"></div>
   <button class="secondary add-item" type="button" id="addPurchaseItem">＋ Adicionar item</button>
-  <div class="purchase-footer"><div><small>Soma dos itens</small><strong id="purchaseSum">R$ 0,00</strong></div><button class="primary" type="button" id="postPurchase">Lançar compra no estoque</button></div>
+  <h3 class="purchase-items-title">Taxas, descontos e valor pago</h3>
+  <p class="muted">Comprou pelo iFood ou outro aplicativo? Preencha como aparece no pedido. Vale o que saiu do seu bolso, mesmo que a nota mostre outro valor.</p>
+  <div class="form-grid paid-fields">
+   <label>Taxas (R$)<input id="purchaseFees" type="number" inputmode="decimal" min="0" step=".01" placeholder="Entrega, serviço"></label>
+   <label>Descontos (R$)<input id="purchaseDiscount" type="number" inputmode="decimal" min="0" step=".01" placeholder="Cupom, promoção"></label>
+   <label class="full">Valor pago (R$)<input id="invoiceTotal" type="number" inputmode="decimal" min="0" step=".01" placeholder="Vazio = o app calcula"></label>
+   <div class="paid-gap full" id="purchaseGap" role="status" hidden><p></p><button type="button" class="secondary"></button></div>
+  </div>
+  <div class="purchase-footer"><div><small id="purchaseMath">Valor pago</small><strong id="purchaseSum">R$ 0,00</strong></div><button class="primary" type="button" id="postPurchase">Lançar compra no estoque</button></div>
   <div id="purchaseFeedback" class="feedback" aria-live="polite"></div>
  </article>
 </section>
@@ -224,7 +233,7 @@
  <article class="panel"><h2>Segurança e privacidade</h2><ul class="security-list"><li>Chaves secretas de IA devem ficar em função de servidor, nunca no navegador.</li><li>Use políticas RLS no Supabase para separar os dados de cada residência.</li><li>O documento original deve ser preservado para conferência.</li><li>A IA deve sugerir itens; o usuário confirma antes de lançar no estoque.</li></ul></article>
  <article class="panel"><h2>Dados deste dispositivo</h2><p class="muted">A versão inicial mantém uma cópia local para testes. Exporte seus dados antes de limpar o navegador.</p><button class="danger-outline" id="clearData">Apagar dados locais</button></article>
 </section>
-<footer>Despensa v1.6.3</footer>
+<footer>Despensa v1.7.0</footer>
 </main></div>
 <button type="button" class="silvinho-fab" id="silvinhoFab" aria-label="Falar com o Silvinho"><img src="assets/silvinho.webp" alt=""><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></button>
 <dialog class="product-editor" id="productEditor" aria-labelledby="editTitle"><form id="productEditorForm" class="form-grid">
@@ -238,6 +247,18 @@
  <div id="editFeedback" class="feedback full" role="alert"></div>
  <div class="form-actions"><button type="submit" class="primary" id="saveEdit">Salvar</button><button type="button" class="secondary" id="cancelEdit">Cancelar</button></div>
 </form></dialog>
+<dialog class="product-editor" id="paidEditor" aria-labelledby="paidTitle"><form id="paidForm" class="form-grid">
+ <h2 id="paidTitle">Ajustar valor pago</h2>
+ <p class="muted full" id="paidInfo"></p>
+   <label>Taxas (R$)<input id="paidFees" type="number" inputmode="decimal" min="0" step=".01" placeholder="Entrega, serviço"></label>
+   <label>Descontos (R$)<input id="paidDiscount" type="number" inputmode="decimal" min="0" step=".01" placeholder="Cupom, promoção"></label>
+   <label class="full">Valor pago (R$)<input id="paidTotal" type="number" inputmode="decimal" min="0" step=".01" placeholder="Vazio = o app calcula"></label>
+   <div class="paid-gap full" id="paidGap" role="status" hidden><p></p><button type="button" class="secondary"></button></div>
+ <label class="full">Observação<input id="paidNote" placeholder="Ex.: iFood, cupom de R$ 10"></label>
+ <p class="paid-result full">Valor pago: <strong id="paidSum"></strong></p>
+ <div id="paidFeedback" class="feedback full" role="alert"></div>
+ <div class="form-actions"><button type="submit" class="primary" id="savePaid">Salvar</button><button type="button" class="secondary" id="cancelPaid">Cancelar</button></div>
+</form></dialog>
 <dialog class="product-editor segment-picker" id="segmentPicker" aria-labelledby="segmentTitle"><form id="segmentForm">
  <div class="panel-head"><h2 id="segmentTitle">Escolher segmento</h2><button type="button" class="text-btn" id="closeSegment">Fechar</button></div>
  <input id="segmentSearch" type="search" enterkeyhint="done" autocomplete="off" aria-label="Buscar segmento" aria-controls="segmentResults" placeholder="Digite: doce, leite, limpeza...">
@@ -245,6 +266,6 @@
 </form></dialog>
 <nav class="tabbar" aria-label="Atalhos"><button type="button" class="nav-item active" data-page="dashboard"><svg class="ic" aria-hidden="true"><use href="#i-gastos"/></svg><span>Gastos</span></button><button type="button" class="nav-item" data-page="lista"><svg class="ic" aria-hidden="true"><use href="#i-lista"/></svg><span>Lista</span></button><button type="button" class="nav-item scan" data-page="notas"><svg class="ic" aria-hidden="true"><use href="#i-nota"/></svg><span>Ler nota</span></button><button type="button" class="nav-item" data-page="estoque"><svg class="ic" aria-hidden="true"><use href="#i-despensa"/></svg><span>Despensa</span></button><button type="button" class="nav-more" id="mobileMenuToggle" aria-label="Abrir menu de navegação" aria-expanded="false" aria-controls="sidebar"><svg class="ic" aria-hidden="true"><use href="#i-mais"/></svg><span>Mais</span></button></nav>
 <div id="toast" class="toast" role="status"></div>
-<script defer src="dicionario-produtos.js?v=1.6.3"></script>
-<script defer src="app.js?v=1.6.3"></script>
+<script defer src="dicionario-produtos.js?v=1.7.0"></script>
+<script defer src="app.js?v=1.7.0"></script>
 </body></html>

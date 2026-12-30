@@ -1,4 +1,4 @@
-// Despensa-ai v1.6.3 — redesign: gastos em forma de cupom fiscal
+// Despensa-ai v1.7.0 — redesign: gastos em forma de cupom fiscal
 // Script clássico com defer: permite abrir por Live Server e também evita
 // o bloqueio de módulos ES quando o usuário abre index.html diretamente.
 window.addEventListener('error', (event) => {
@@ -154,7 +154,7 @@ function spendingFor(range){
   const g=seg.groups.get(name),a=itemAmount(i,p);g.spent+=spent;g.units+=a.units;if(a.bulk)g.bulkKg+=a.kg;else{g.kg+=a.kg;g.L+=a.L}g.unsized=g.unsized||a.unsized;if(p?.subcategory)g.products.add(cleanProductName(p.name));
  }
  const list=[...segments.values()].map(x=>({...x,groups:[...x.groups.values()].sort((a,b)=>b.spent-a.spent)})).sort((a,b)=>b.spent-a.spent);
- return {segments:list,itemsTotal,total:purchases.reduce((a,p)=>a+num(p.total),0),purchases};
+ return {segments:list,itemsTotal,fees:round2(purchases.reduce((a,p)=>a+num(p.fees),0)),discount:round2(purchases.reduce((a,p)=>a+num(p.discount),0)),total:purchases.reduce((a,p)=>a+num(p.total),0),purchases};
 }
 function amountText(g){
  const f=v=>Number(v.toFixed(2)).toLocaleString('pt-BR'),units=g.units>0?`${f(g.units)} un`:'',size=[];
@@ -186,7 +186,8 @@ function renderSpending(){
   if($('#openTutorial'))$('#openTutorial').onclick=()=>page('tutorial');
   if($('#goLastMonth'))$('#goLastMonth').onclick=()=>{period='month';setDashboardMonth(last)};return;
  }
- const gap=round2(data.total-data.itemsTotal),gapRow=Math.abs(gap)>=0.01?`<div class="spend-item"><div><strong>Diferença entre a nota e os itens</strong><small>Desconto, taxa ou item não lançado</small></div><div class="spend-amount"><span>${money(gap)}</span></div></div>`:'';
+ const gap=round2(data.total-data.itemsTotal-data.fees+data.discount),extra=(name,hint,value)=>Math.abs(value)>=0.01?`<div class="spend-item"><div><strong>${name}</strong><small>${hint}</small></div><div class="spend-amount"><span>${value<0?'− ':''}${money(Math.abs(value))}</span></div></div>`:'';
+ const gapRow=extra('Taxas','Entrega, serviço e outras',data.fees)+extra('Descontos','Cupons e promoções do pedido',-data.discount)+(Math.abs(gap)>0.02*data.purchases.length+0.005?extra('Diferença entre o valor pago e os itens','Desconto, taxa ou item não lançado',gap):'');
  if(spendView==='item'){box.innerHTML=data.segments.flatMap(s=>s.groups).sort((a,b)=>b.spent-a.spent).map(g=>groupRow(g,true)).join('')+gapRow;return;}
  const max=Math.max(data.segments[0].spent,0.01);
  box.innerHTML=data.segments.map((s,n)=>`<details class="spend-segment" data-segment="${esc(s.id)}" ${openSegments.has(s.id)||(n===0&&!openSegments.size)?'open':''}><summary><span class="spend-name">${esc(s.name)}</span><span class="spend-value">${money(s.spent)} <small>${Math.round(s.spent/(data.itemsTotal||1)*100)}%</small></span><span class="bar-track"><span class="bar-fill" style="width:${s.spent/max*100}%"></span></span></summary>${s.groups.map(g=>groupRow(g,false)).join('')}</details>`).join('')+gapRow;
@@ -301,7 +302,7 @@ async function saveClassify(){
 }
 function monthLabel(key){if(!key)return '';const [y,m]=key.split('-').map(Number);return new Date(y,m-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});}
 function monthPurchases(key){return db.purchases.filter(p=>String(p.date||'').slice(0,7)===key).sort((a,b)=>String(b.date).localeCompare(String(a.date)));}
-function renderPurchaseBoard(){const input=$('#boardMonth');if(!input)return;const key=input.value||$('#dashboardMonth')?.value||today().slice(0,7);if(input.value!==key)input.value=key;const purchases=monthPurchases(key),total=purchases.reduce((a,p)=>a+num(p.total),0);$('#boardTotal').textContent=money(total);$('#boardCount').textContent=purchases.length;$('#boardMarkets').textContent=new Set(purchases.map(p=>p.market||'Não informado')).size;$('#boardSummary').textContent=purchases.length?'':'Nenhuma compra neste mês.';const weeks=Array.from({length:5},(_,i)=>[]);purchases.forEach(p=>{const day=Number(String(p.date||'').slice(8,10))||1;weeks[Math.min(4,Math.floor((day-1)/7))].push(p)});$('#purchaseKanban').innerHTML=weeks.map((items,i)=>`<section class="kanban-column"><header><strong>Semana ${i+1}</strong><span>${money(items.reduce((a,p)=>a+num(p.total),0))}</span></header><div class="kanban-cards">${items.length?items.map(p=>`<article class="purchase-card"><div class="purchase-card-top"><strong>${esc(p.market||'Estabelecimento não informado')}</strong><span>${String(p.date||'').split('-').reverse().join('/')}</span></div><b>${money(p.total)}</b><small>${(p.items||[]).length} ${(p.items||[]).length===1?'item':'itens'}</small>${p.note?`<small>${esc(p.note)}</small>`:''}<button type="button" class="text-btn" data-delete-purchase="${esc(p.id)}">Excluir compra</button></article>`).join(''):'<p class="kanban-empty">Nenhuma compra nesta semana.</p>'}</div></section>`).join('');$$('[data-delete-purchase]').forEach(b=>b.onclick=()=>deletePurchase(b.dataset.deletePurchase));}
+function renderPurchaseBoard(){const input=$('#boardMonth');if(!input)return;const key=input.value||$('#dashboardMonth')?.value||today().slice(0,7);if(input.value!==key)input.value=key;const purchases=monthPurchases(key),total=purchases.reduce((a,p)=>a+num(p.total),0);$('#boardTotal').textContent=money(total);$('#boardCount').textContent=purchases.length;$('#boardMarkets').textContent=new Set(purchases.map(p=>p.market||'Não informado')).size;$('#boardSummary').textContent=purchases.length?'':'Nenhuma compra neste mês.';const weeks=Array.from({length:5},(_,i)=>[]);purchases.forEach(p=>{const day=Number(String(p.date||'').slice(8,10))||1;weeks[Math.min(4,Math.floor((day-1)/7))].push(p)});$('#purchaseKanban').innerHTML=weeks.map((items,i)=>`<section class="kanban-column"><header><strong>Semana ${i+1}</strong><span>${money(items.reduce((a,p)=>a+num(p.total),0))}</span></header><div class="kanban-cards">${items.length?items.map(p=>`<article class="purchase-card"><div class="purchase-card-top"><strong>${esc(p.market||'Estabelecimento não informado')}</strong><span>${String(p.date||'').split('-').reverse().join('/')}</span></div><b>${money(p.total)}</b><small>${(p.items||[]).length} ${(p.items||[]).length===1?'item':'itens'}</small>${num(p.fees)||num(p.discount)?`<small>Itens ${money(purchaseItemsSum(p))} ${adjustText(p.fees,p.discount)}</small>`:''}${p.note?`<small>${esc(p.note)}</small>`:''}<button type="button" class="text-btn adjust" data-adjust-purchase="${esc(p.id)}">Ajustar valor pago</button><button type="button" class="text-btn" data-delete-purchase="${esc(p.id)}">Excluir compra</button></article>`).join(''):'<p class="kanban-empty">Nenhuma compra nesta semana.</p>'}</div></section>`).join('');$$('[data-adjust-purchase]').forEach(b=>b.onclick=()=>openPaidEditor(b.dataset.adjustPurchase));$$('[data-delete-purchase]').forEach(b=>b.onclick=()=>deletePurchase(b.dataset.deletePurchase));}
 async function deletePurchase(purchaseId){
  const p=db.purchases.find(x=>x.id===purchaseId);if(!p)return;
  if(!cloudReady||!supabaseClient)return toast('Conecte-se ao Supabase antes de excluir.');
@@ -422,7 +423,54 @@ function itemRow(){
  q('.remove-item').onclick=()=>{row.remove();addItemIfEmpty();updatePurchaseSum()};
  return row;
 }
-function updatePurchaseSum(){$('#purchaseSum').textContent=money($$('#purchaseItems .it-total').reduce((a,x)=>a+num(x.value),0))}
+// ===== Taxas, descontos e valor pago =====
+// Conta do pedido: itens + taxas − descontos. Se a pessoa digitar o valor pago, ele manda, e a sobra vira aviso.
+function paidMath(sum,fees,discount,typed){
+ const auto=round2(num(sum)+num(fees)-num(discount)),given=String(typed??'').trim()!=='',paid=given?round2(typed):auto;
+ return {sum:round2(sum),fees:round2(fees),discount:round2(discount),paid,gap:round2(paid-auto)};
+}
+// O iFood arredonda 1 centavo de vez em quando: isso não conta como diferença.
+function hasGap(gap){return Math.abs(gap)>0.025}
+function paidError(m){return m.fees<0||m.discount<0?'Taxas e descontos não podem ser negativos.':m.paid<0?'O desconto está maior que a compra. Confira os valores.':''}
+function adjustText(fees,discount){return [num(fees)>0?`+ ${money(fees)} de taxas`:'',num(discount)>0?`− ${money(discount)} de desconto`:''].filter(Boolean).join(' ')}
+// Liga os três campos de uma tela à conta. sumOf devolve a soma dos itens.
+function paidFields({fees,discount,paid,gap,sumOf,show}){
+ const read=()=>paidMath(sumOf(),$(fees).value,$(discount).value,$(paid).value);
+ const update=()=>{
+  const m=read(),box=$(gap);show(m);box.hidden=!hasGap(m.gap);if(box.hidden)return m;
+  const less=m.gap<0,value=money(Math.abs(m.gap));
+  box.querySelector('p').textContent=`Você pagou ${value} a ${less?'menos':'mais'} do que a conta dos itens${m.fees||m.discount?', taxas e descontos':''}.`;
+  const button=box.querySelector('button');button.textContent=`Lançar ${value} como ${less?'desconto':'taxa'}`;
+  button.onclick=()=>{const field=$(less?discount:fees);field.value=round2(num(field.value)+Math.abs(m.gap)).toFixed(2);update()};
+  return m;
+ };
+ for(const f of [fees,discount,paid])$(f).addEventListener('input',update);
+ return {read,update};
+}
+const itemsSum=()=>round2($$('#purchaseItems .it-total').reduce((a,x)=>a+num(x.value),0));
+const purchasePaid=paidFields({fees:'#purchaseFees',discount:'#purchaseDiscount',paid:'#invoiceTotal',gap:'#purchaseGap',sumOf:itemsSum,show:m=>{$('#purchaseSum').textContent=money(m.paid);$('#purchaseMath').textContent=m.fees||m.discount?`Itens ${money(m.sum)} ${adjustText(m.fees,m.discount)}`:'Valor pago'}});
+function updatePurchaseSum(){purchasePaid.update()}
+// Corrige taxas, descontos e valor pago de uma compra já lançada. Itens e estoque não mudam.
+let paidPurchase=null;
+const purchaseItemsSum=p=>round2((p?.items||[]).reduce((a,i)=>a+num(i.total),0));
+const editPaid=paidFields({fees:'#paidFees',discount:'#paidDiscount',paid:'#paidTotal',gap:'#paidGap',sumOf:()=>purchaseItemsSum(paidPurchase),show:m=>{$('#paidSum').textContent=money(m.paid)}});
+function openPaidEditor(pid){
+ const p=db.purchases.find(x=>x.id===pid);if(!p)return;paidPurchase=p;const m=paidMath(purchaseItemsSum(p),p.fees,p.discount,p.total);
+ $('#paidInfo').textContent=`${p.market}, ${shortDate(String(p.date))}. Soma dos itens: ${money(m.sum)}.`;
+ $('#paidFees').value=m.fees?m.fees.toFixed(2):'';$('#paidDiscount').value=m.discount?m.discount.toFixed(2):'';$('#paidTotal').value=Math.abs(m.gap)>=0.01?m.paid.toFixed(2):'';$('#paidNote').value=p.note||'';
+ $('#paidFeedback').textContent='';editPaid.update();$('#paidEditor').showModal();
+}
+$('#cancelPaid').onclick=()=>$('#paidEditor').close();
+$('#paidForm').onsubmit=async e=>{
+ e.preventDefault();const p=paidPurchase,m=editPaid.read(),say=t=>$('#paidFeedback').textContent=t,button=$('#savePaid');if(!p||button.disabled)return;
+ if(!cloudReady||!supabaseClient)return say('Entre na sua conta antes de salvar.');if(paidError(m))return say(paidError(m));
+ const note=$('#paidNote').value.trim();button.disabled=true;
+ try{
+  const {data,error}=await supabaseClient.from('purchases').update({invoice_total:m.paid,fees:m.fees,discount:m.discount,note:note||null}).eq('id',p.id).eq('household_id',activeHousehold).select('id');
+  if(error)throw error;if(!data?.length)throw new Error('compra não encontrada');
+  Object.assign(p,{total:m.paid,fees:m.fees,discount:m.discount,note});localStorage.setItem(KEY,JSON.stringify(db));$('#paidEditor').close();render();toast('Valor pago atualizado.');
+ }catch(err){console.error(err);say('Não consegui salvar: '+err.message)}finally{button.disabled=false}
+};
 // Durante a revisão da IA, o formulário de compra fica escondido: só uma etapa por vez.
 function showPurchaseForm(fromAi=false){$('#purchasePanel').hidden=false;$('#purchaseTitle').textContent=fromAi?'Última etapa: lançar a compra':'Compra manual';$('#purchaseHint').textContent=fromAi?'Confira os dados e toque em “Lançar compra no estoque”. A compra ainda não foi gravada.':'Fale, escreva ou preencha os itens um a um.';$('#dictation').hidden=fromAi}
 $('#addPurchaseItem').onclick=()=>$('#purchaseItems').append(itemRow());
@@ -446,19 +494,17 @@ $('#postPurchase').onclick=async()=>{
   items.push({product_id:pid,description_original:tr.dataset.originalDescription||p.name,package_count:count,content_per_package:content,content_unit:u,normalized_quantity:quantity,base_unit:p.unit,unit_price:price,line_total:total,reviewed:true});
  }
  if(!items.length)return toast('Adicione ao menos um item válido.');
- sum=round2(sum);const invoiceTotal=num($('#invoiceTotal').value)||sum;
+ const paid=paidMath(sum,$('#purchaseFees').value,$('#purchaseDiscount').value,$('#invoiceTotal').value),invoiceTotal=paid.paid;if(paidError(paid))return toast(paidError(paid));
  if(db.purchases.some(x=>x.date===date&&Math.abs(num(x.total)-invoiceTotal)<0.005&&String(x.market).trim().toLowerCase()===market.toLowerCase())&&!confirm(`Já existe uma compra em “${market}” nesta data, no valor de ${money(invoiceTotal)}. Deseja registrar outra igual?`))return;
- if(Math.abs(invoiceTotal-sum)>0.01 && !confirm(`A soma dos itens (${money(sum)}) difere do total da nota (${money(invoiceTotal)}). Deseja prosseguir mesmo assim?`))return;
+ if(hasGap(paid.gap)&&!confirm(`O valor pago (${money(invoiceTotal)}) não bate com a conta: itens ${money(paid.sum)} ${adjustText(paid.fees,paid.discount)}. Deseja prosseguir mesmo assim?`))return;
  const button=$('#postPurchase');button.disabled=true;button.textContent='Gravando compra…';
  try{
-  const {data:purchaseId,error}=await supabaseClient.rpc('register_purchase_with_stock',{p_household_id:activeHousehold,p_market_name:market,p_purchased_at:date,p_invoice_total:invoiceTotal,p_items:items});
+  const {data:purchaseId,error}=await supabaseClient.rpc('register_purchase_with_adjustments',{p_household_id:activeHousehold,p_market_name:market,p_purchased_at:date,p_invoice_total:invoiceTotal,p_items:items,p_fees:paid.fees,p_discount:paid.discount,p_note:$('#purchaseNote').value.trim()||null});
   if(error)throw error;
   // A compra já está gravada: limpa o formulário para um segundo clique não duplicar.
-  const note=$('#purchaseNote').value.trim();resetPurchaseForm();
-  let noteWarning='';
-  if(note){const {error:noteError}=await supabaseClient.from('purchases').update({note}).eq('id',purchaseId).eq('household_id',activeHousehold);if(noteError){console.error(noteError);noteWarning=' A observação não foi salva: execute a migração v0.9.4 no Supabase.';}}
+  resetPurchaseForm();
   await loadCloudData();const bought=await clearBoughtFromList(items.map(x=>x.product_id),date);
-  $('#purchaseFeedback').textContent=`Compra de ${money(invoiceTotal)} gravada integralmente no Supabase. ${items.length} produto(s) adicionados ao estoque.${bought?' A lista de compras foi atualizada.':''} ID: ${purchaseId}.${noteWarning}`;
+  $('#purchaseFeedback').textContent=`Compra de ${money(invoiceTotal)} gravada integralmente no Supabase. ${items.length} produto(s) adicionados ao estoque.${bought?' A lista de compras foi atualizada.':''} ID: ${purchaseId}.`;
   toast('Compra e movimentações gravadas na nuvem.');
  }catch(err){
   console.error('Falha transacional no registro da compra:',err);
@@ -466,7 +512,7 @@ $('#postPurchase').onclick=async()=>{
   toast('Falha ao registrar compra. Consulte a mensagem na tela.');
  }finally{button.disabled=false;button.textContent='Lançar compra no estoque';}
 };
-function resetPurchaseForm(){$('#buyText').value='';$('#buyStatus').textContent='';for(const f of ['#market','#invoiceTotal','#purchaseNote'])$(f).value='';$('#purchaseDate').value=today();$('#purchaseItems').innerHTML='';addItemIfEmpty();updatePurchaseSum();showPurchaseForm();}
+function resetPurchaseForm(){$('#buyText').value='';$('#buyStatus').textContent='';for(const f of ['#market','#invoiceTotal','#purchaseFees','#purchaseDiscount','#purchaseNote'])$(f).value='';$('#purchaseDate').value=today();$('#purchaseItems').innerHTML='';addItemIfEmpty();updatePurchaseSum();showPurchaseForm();}
 $('#purchaseForm').onsubmit=e=>{e.preventDefault();$('#postPurchase').click()};
 $('#stockSearch').oninput=renderStock;$('#stockFilter').onchange=renderStock;$('#reportPeriod').onchange=render;$('#dashboardMonth').value=today().slice(0,7);$('#boardMonth').value=today().slice(0,7);$('#dashboardMonth').onchange=()=>setDashboardMonth($('#dashboardMonth').value||today().slice(0,7));
 const periodStep=()=>period==='year'?12:period==='quarter'?3:1;
@@ -504,7 +550,7 @@ function parseAiNumber(value,fallback=0){if(typeof value==='number'&&Number.isFi
 function normalizeAiUnit(value){const u=String(value||'').trim().toLowerCase().replace(/[.]/g,'');const map={kg:'kg',quilo:'kg',quilos:'kg',quilograma:'kg',quilogramas:'kg',g:'g',gr:'g',grama:'g',gramas:'g',l:'L',lt:'L',litro:'L',litros:'L',ml:'ml',mililitro:'ml',mililitros:'ml',un:'un',und:'un',unid:'un',unidade:'un',unidades:'un',pc:'un',pcs:'un'};return map[u]||'un'}
 function normalizeAiDate(value){const s=String(value||'').trim();if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);const m=s.match(/^(\d{2})[\/.](\d{2})[\/.](\d{4})$/);return m?`${m[3]}-${m[2]}-${m[1]}`:s.slice(0,10)}
 function findExtraction(payload){let x=payload;for(let i=0;i<6&&x&&typeof x==='object';i++){if(Array.isArray(x.items)||Array.isArray(x.itens)||Array.isArray(x.products)||Array.isArray(x.produtos)||Array.isArray(x.line_items))return x;x=firstValue(x,['leitura','data','dados','result','resultado','extraction','extracao','extracted','extracted_data','nota_fiscal','invoice','nota'],null)}return x||payload||{}}
-function normalizeAiResult(payload){const d=findExtraction(payload)||{};const rawItems=firstValue(d,['produtos','items','itens','products','line_items'],[]);return {merchant:String(firstValue(d,['estabelecimento','merchant','establishment','market','store','mercado','emitente','razao_social'],'')||''),date:normalizeAiDate(firstValue(d,['data_compra','date','purchase_date','issue_date','data','data_emissao'],'')),total:parseAiNumber(firstValue(d,['valor_total','invoice_total','total','total_amount','total_nota','valor_a_pagar'],0)),items:(Array.isArray(rawItems)?rawItems:[]).map(i=>{const quantity=parseAiNumber(firstValue(i,['quantidade','quantity_packages','package_count','packages','quantidade_embalagens','qCom'],1),1);const explicitContent=firstValue(i,['content_per_package','package_size','content','conteudo_embalagem','peso','volume'],null);const unit=normalizeAiUnit(firstValue(i,['unidade','content_unit','unit','uCom'],'un'));const content=parseAiNumber(explicitContent,1);const confidence=firstValue(i,['confidence','ai_confidence','confianca'],firstValue(d,['confianca_leitura'],''));return {description:String(firstValue(i,['descricao_original','nome_normalizado','description_original','description','name','product_name','descricao','produto','xProd'],'')||''),brand:String(firstValue(i,['marca','brand'],'')||''),count:quantity>0?quantity:1,content:content>0?content:1,unit,price:parseAiNumber(firstValue(i,['preco_unitario','unit_price','price','valor_unitario','vUnCom'],0)),line:parseAiNumber(firstValue(i,['valor_total','line_total','total','total_item','vProd'],0)),confidence:typeof confidence==='number'?confidence:(confidence==='alta'?0.95:confidence==='media'?0.7:confidence==='baixa'?0.4:0)}})}}
+function normalizeAiResult(payload){const d=findExtraction(payload)||{};const rawItems=firstValue(d,['produtos','items','itens','products','line_items'],[]);return {merchant:String(firstValue(d,['estabelecimento','merchant','establishment','market','store','mercado','emitente','razao_social'],'')||''),date:normalizeAiDate(firstValue(d,['data_compra','date','purchase_date','issue_date','data','data_emissao'],'')),total:parseAiNumber(firstValue(d,['valor_total','invoice_total','total','total_amount','total_nota','valor_a_pagar'],0)),fees:Math.abs(parseAiNumber(d.taxas,0)),discount:Math.abs(parseAiNumber(d.desconto_pedido,0)),items:(Array.isArray(rawItems)?rawItems:[]).map(i=>{const quantity=parseAiNumber(firstValue(i,['quantidade','quantity_packages','package_count','packages','quantidade_embalagens','qCom'],1),1);const explicitContent=firstValue(i,['content_per_package','package_size','content','conteudo_embalagem','peso','volume'],null);const unit=normalizeAiUnit(firstValue(i,['unidade','content_unit','unit','uCom'],'un'));const content=parseAiNumber(explicitContent,1);const confidence=firstValue(i,['confidence','ai_confidence','confianca'],firstValue(d,['confianca_leitura'],''));return {description:String(firstValue(i,['descricao_original','nome_normalizado','description_original','description','name','product_name','descricao','produto','xProd'],'')||''),brand:String(firstValue(i,['marca','brand'],'')||''),count:quantity>0?quantity:1,content:content>0?content:1,unit,price:parseAiNumber(firstValue(i,['preco_unitario','unit_price','price','valor_unitario','vUnCom'],0)),line:parseAiNumber(firstValue(i,['valor_total','line_total','total','total_item','vProd'],0)),confidence:typeof confidence==='number'?confidence:(confidence==='alta'?0.95:confidence==='media'?0.7:confidence==='baixa'?0.4:0)}})}}
 // ===== Memória de nomes =====
 // Cada compra guarda o texto original do cupom ligado ao produto. Se o cupom repetir o texto, o produto já é conhecido.
 function receiptText(v){return cleanProductName(String(v||'').replace(/\[EDITADO[^\]]*\]/gi,' ')).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
@@ -591,11 +637,13 @@ async function handleFiles(files,prepared=false){
  if(!files?.length)return;
  if(aiRequestController){toast('Já existe uma análise em andamento.');return;}
  const file=files[0];$('#fileNames').textContent=[...files].map(f=>f.name).join(' · ');
- if(files.length>1)toast('Nesta versão, processe um documento por vez.');
+ // Vários prints do mesmo pedido (iFood) seguem juntos, na ordem em que foram escolhidos.
+ const group=[...files],several=group.length>1;
+ if(several&&(group.length>4||group.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type))))return toast('Escolha um documento por vez, ou de 2 a 4 prints do mesmo pedido.');
  if(!cloudReady||!supabaseClient){$('#fileNames').textContent+=' — entre na residência para analisar.';return toast('Faça login e aguarde a sincronização antes de enviar a nota.');}
  if(!['application/pdf','image/jpeg','image/png','image/webp'].includes(file.type))return toast('Formato não suportado. Use PDF, JPG, PNG ou WEBP.');
- if(file.size>15*1024*1024)return toast('Arquivo acima de 15 MB. Reduza o tamanho e tente novamente.');
- if(!prepared&&file.type.startsWith('image/')&&await openPhotoEditor(file)){for(const input of ['#fileInput','#cameraInput'])$(input).value='';return;}
+ if(group.reduce((n,f)=>n+f.size,0)>15*1024*1024)return toast('Arquivo acima de 15 MB. Reduza o tamanho e tente novamente.');
+ if(!prepared&&!several&&file.type.startsWith('image/')&&await openPhotoEditor(file)){for(const input of ['#fileInput','#cameraInput'])$(input).value='';return;}
  const configuredEndpoint=(db.settings.aiEndpoint||'').trim();
  const endpoint=(!configuredEndpoint||configuredEndpoint.endsWith('/analisar-nota'))?`${db.settings.url}/functions/v1/hyper-processor`:configuredEndpoint;
  if(!endpoint)return toast('Configure a URL do Supabase antes de analisar.');
@@ -608,14 +656,15 @@ async function handleFiles(files,prepared=false){
  try{
   processingStage='Lendo o arquivo no navegador';$('#aiStatus').textContent='Lendo o arquivo no navegador…';
   const base64=await fileToBase64(file,{timeoutMs:20000,onProgress:stage=>{processingStage=stage;$('#aiStatus').textContent=stage+'…';}});
+  const pages=[];for(const f of group.slice(1))pages.push({arquivo_base64:await fileToBase64(f),tipo_mime:f.type});
   processingStage='Enviando documento à função de IA';$('#aiStatus').textContent='Enviando documento à função de IA…';
-  processingStage='Aguardando a análise da IA';const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token,'apikey':db.settings.key},body:JSON.stringify({arquivo_base64:base64,tipo_mime:file.type,nome_arquivo:file.name}),signal:controller.signal});
+  processingStage='Aguardando a análise da IA';const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token,'apikey':db.settings.key},body:JSON.stringify({arquivo_base64:base64,tipo_mime:file.type,nome_arquivo:file.name,...(pages.length?{paginas:pages}:{})}),signal:controller.signal});
   const responseText=await response.text();let body={};try{body=responseText?JSON.parse(responseText):{}}catch{body={raw_response:responseText};}
   if(!response.ok)throw new Error(firstValue(body,['erro','error','message','detail'],`A função respondeu HTTP ${response.status}.`));
   if(body.error||body.erro)throw new Error(body.error||body.erro);
   const normalized=normalizeAiResult(body);
   if(!normalized.items.length)throw new Error('A função respondeu, mas não retornou itens estruturados. Verifique os logs da Edge Function e o formato da resposta.');
-  $('#aiReviewTitle').textContent='Confira a nota';pendingAiExtraction=normalized;normalized.printedCount=Number(findExtraction(body)?.quantidade_itens_impressa)||0;$('#aiSummary').hidden=false;$('#purchasePanel').hidden=true;$('#aiMerchant').value=normalized.merchant;$('#aiDate').value = /^\d{4}-\d{2}-\d{2}$/.test(normalized.date) ? normalized.date : today();$('#aiTotal').value=normalized.total.toFixed(2);renderAiItems(normalized.items);
+  $('#aiReviewTitle').textContent='Confira a nota';pendingAiExtraction=normalized;normalized.printedCount=Number(findExtraction(body)?.quantidade_itens_impressa)||0;$('#aiSummary').hidden=false;$('#purchasePanel').hidden=true;$('#aiMerchant').value=normalized.merchant;$('#aiDate').value = /^\d{4}-\d{2}-\d{2}$/.test(normalized.date) ? normalized.date : today();$('#aiTotal').value=normalized.total>0?normalized.total.toFixed(2):'';setAiExtras(normalized);renderAiItems(normalized.items);
   $('#aiStatus').textContent=`Leitura concluída em ${Math.floor((Date.now()-started)/1000)}s: ${normalized.items.length} ${normalized.items.length===1?'item':'itens'}.${normalized.date?'':' A data não apareceu na nota: confira o campo.'}`;renderMismatch();
   panel.scrollIntoView({behavior:'smooth',block:'start'});
  }catch(err){
@@ -643,27 +692,33 @@ async function fillPurchaseWithAi(){
   const said=new Set(wordStems(text)),items=got.produtos.map(x=>({spoken:true,description:x.nome,brand:'',count:num(x.quantidade)||1,content:num(x.conteudo)||1,unit:normalizeAiUnit(x.unidade),price:num(x.preco_unitario),line:num(x.valor_total),confidence:wordStems(x.nome).every(w=>said.has(w)||/\d/.test(w))?1:.5}));
   pendingAiExtraction={merchant:got.estabelecimento||'',date:got.data||'',total:num(got.total_dito),items,dictated:true,autoTotal:!got.total_dito};
   $('#aiReviewTitle').textContent='Confira a compra';$('#aiReviewPanel').hidden=false;$('#purchasePanel').hidden=true;renderAiItems(items);
-  $('#aiMerchant').value=pendingAiExtraction.merchant;$('#aiDate').value=pendingAiExtraction.date||today();$('#aiTotal').value=(got.total_dito||aiSum()).toFixed(2);
+  setAiExtras({});$('#aiMerchant').value=pendingAiExtraction.merchant;$('#aiDate').value=pendingAiExtraction.date||today();$('#aiTotal').value=(got.total_dito||aiSum()).toFixed(2);
   const blank=items.filter(x=>!(x.line>0)).length;$('#aiSummaryCount').textContent=`Entendi ${items.length} ${items.length===1?'item':'itens'}${blank?`, ${blank} sem valor`:''}. Confira a loja, a data e o total.`;
   $('#aiStatus').textContent='';say('');renderMismatch();$('#aiReviewPanel').scrollIntoView({behavior:'smooth',block:'start'});
  }catch(err){console.error(err);say(err.name==='AbortError'?'A IA demorou demais. Seu texto continua aqui: tente de novo.':'Não consegui organizar: '+err.message)}
  finally{clearTimeout(timer);aiRequestController=null;button.disabled=false}
 }
-$('#buyFill').onclick=fillPurchaseWithAi;$('#aiTotal').addEventListener('input',()=>{if(pendingAiExtraction)pendingAiExtraction.autoTotal=false});
+$('#buyFill').onclick=fillPurchaseWithAi;$('#aiTotal').addEventListener('input',()=>{if(pendingAiExtraction){pendingAiExtraction.autoTotal=false;renderMismatch()}});
 $('#goManual').onclick=()=>{if($('#purchasePanel').hidden)return toast('Termine ou descarte a conferência aberta.');$('#dictation').scrollIntoView({behavior:'smooth',block:'start'})};
 let aiReviewState=[];let aiReviewIndex=0;let aiSummaryConfirmed=false;
 function aiMoney(v){return Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
+function setAiExtras(x){$('#aiFees').value=x.fees>0?x.fees.toFixed(2):'';$('#aiDiscount').value=x.discount>0?x.discount.toFixed(2):''}
+// Conta esperada da compra lida: itens + taxas − descontos, comparada com o total pago.
+function aiPaid(){return paidMath(aiSum(),$('#aiFees').value,$('#aiDiscount').value,pendingAiExtraction?.autoTotal?'':$('#aiTotal').value||0)}
+for(const f of ['#aiFees','#aiDiscount'])$(f).addEventListener('input',()=>{if(!pendingAiExtraction)return;if(pendingAiExtraction.autoTotal)$('#aiTotal').value=aiPaid().paid.toFixed(2);renderMismatch();if(aiSummaryConfirmed)updateAiTotalCheck()});
 function aiSum(){return aiReviewState.filter(x=>!x.canceled).reduce((a,x)=>a+Number(x.line||0),0)}
 // Leitura que não fecha com a nota: avisa antes da lista e oferece nova foto.
 function readingProblem(){
- const total=parseAiNumber($('#aiTotal').value,0),diff=round2(aiSum()-total),printed=pendingAiExtraction?.printedCount||0,count=aiReviewState.filter(x=>!x.canceled).length;
- if(!aiReviewState.length||Math.abs(diff)<0.02)return '';
- return `A soma dos itens dá ${aiMoney(aiSum())}, mas ${pendingAiExtraction?.dictated?'o total é':'a nota é'} de ${aiMoney(total)}${printed&&printed!==count?`. Ela informa ${printed} itens e eu li ${count}`:''}. Pode haver item trocado ou faltando.`;
+ const m=aiPaid(),printed=pendingAiExtraction?.printedCount||0,count=aiReviewState.filter(x=>!x.canceled).length;
+ if(!aiReviewState.length)return '';
+ if(!m.paid&&!pendingAiExtraction?.autoTotal&&m.sum>0)return 'O total pago não aparece na imagem. Informe o valor ou envie também o print do resumo do pedido.';
+ if(!hasGap(m.gap))return '';
+ return `A soma dos itens dá ${aiMoney(m.sum)}${m.fees||m.discount?` ${adjustText(m.fees,m.discount)}`:''}, mas o total é de ${aiMoney(m.paid)}${printed&&printed!==count?`. A nota informa ${printed} itens e eu li ${count}`:''}. Pode haver item trocado ou faltando, taxa ou desconto.`;
 }
 function renderMismatch(){const text=readingProblem(),box=$('#aiMismatch'),spoken=!!pendingAiExtraction?.dictated;box.hidden=!text;box.querySelector('strong').textContent=spoken?'A soma não bate com o total que você disse':'A leitura não bate com a nota';$('#retakePhoto').hidden=spoken;$('#aiMismatchText').textContent=text}
 function lineMismatch(it){return it.price>0&&it.line>0&&it.line-it.count*it.price>Math.max(.05,it.line*.02)}
 $('#retakePhoto').onclick=()=>$('#cameraInput').click();
-function updateAiTotalCheck(){showDateDoubt();if(pendingAiExtraction?.autoTotal)$('#aiTotal').value=aiSum().toFixed(2);renderMismatch();const sum=aiSum(),total=parseAiNumber($('#aiTotal').value,0),diff=Math.round((sum-total)*100)/100;const el=$('#aiTotalCheck');el.className='ai-total-check '+(Math.abs(diff)<0.01?'ok':'warning');el.textContent=Math.abs(diff)<0.01?`Soma dos itens: ${aiMoney(sum)} — confere com o total da nota.`:`Soma dos itens: ${aiMoney(sum)}. Diferença em relação à nota: ${aiMoney(Math.abs(diff))} ${diff>0?'acima':'abaixo'}. Confira os valores antes de finalizar.`;$('#applyAi').disabled=!aiSummaryConfirmed||aiReviewState.some(x=>!x.canceled&&!x.confirmed)||!aiReviewState.some(x=>!x.canceled)}
+function updateAiTotalCheck(){showDateDoubt();if(pendingAiExtraction?.autoTotal)$('#aiTotal').value=aiPaid().paid.toFixed(2);renderMismatch();const m=aiPaid(),off=hasGap(m.gap),el=$('#aiTotalCheck');el.className='ai-total-check '+(off?'warning':'ok');el.textContent=`Itens: ${aiMoney(m.sum)}${m.fees||m.discount?` ${adjustText(m.fees,m.discount)}`:''}. `+(off?`Diferença em relação ao total pago: ${aiMoney(Math.abs(m.gap))} ${m.gap<0?'acima':'abaixo'}. Confira os valores antes de finalizar.`:`Confere com o total pago de ${aiMoney(m.paid)}.`);$('#applyAi').disabled=!aiSummaryConfirmed||aiReviewState.some(x=>!x.canceled&&!x.confirmed)||!aiReviewState.some(x=>!x.canceled)}
 function renderAiStep(){
  $('#aiList').hidden=false;
  renderAiList();
@@ -776,7 +831,7 @@ function showDateDoubt(){const t=dateDoubt($('#aiDate').value),h=$('#aiDateHint'
 $('#aiDate').addEventListener('input',showDateDoubt);
 $('#confirmAiSummary').onclick=()=>{if(!$('#aiMerchant').value.trim())return toast('Confirme o estabelecimento da compra.');if(!$('#aiDate').value)return toast('Confirme a data da compra.');showDateDoubt();if(dateDoubt($('#aiDate').value)&&!confirm(`${dateDoubt($('#aiDate').value)} A data da compra está certa?`)){$('#aiDate').focus();return}if(parseAiNumber($('#aiTotal').value,0)<=0&&!pendingAiExtraction?.autoTotal)return toast('Informe um total válido para a nota.');aiSummaryConfirmed=true;$('#aiSummary').hidden=true;$('#aiItemReview').hidden=false;renderAiStep()};
 $('#discardAi').onclick=()=>{pendingAiExtraction=null;aiReviewState=[];$('#aiReviewPanel').hidden=true;$('#aiSummary').hidden=false;$('#aiItemReview').hidden=true;$('#aiItemCard').innerHTML='';$('#fileNames').textContent='';showPurchaseForm();toast('Leitura descartada. Nenhuma compra foi registrada.')};
-$('#applyAi').onclick=()=>{if(!pendingAiExtraction||!aiSummaryConfirmed)return;const active=aiReviewState.filter(x=>!x.canceled);if(!active.length||active.some(x=>!x.confirmed))return toast('Confirme ou cancele individualmente todos os itens.');const canceledCount=aiReviewState.filter(x=>x.canceled).length;const reviewedSum=active.reduce((a,x)=>a+Number(x.line||0),0);const invoiceValue=parseAiNumber($('#aiTotal').value,0);const delta=Math.abs(reviewedSum-invoiceValue);const summary=`CONFERÊNCIA CONCLUÍDA\n\n${aiReviewState.length} de ${aiReviewState.length} itens revisados.\nConfirmados: ${active.length}\nCancelados: ${canceledCount}\nSoma dos itens: ${aiMoney(reviewedSum)}\nTotal da nota: ${aiMoney(invoiceValue)}\n${delta<0.01?'Os valores conferem.':`Diferença: ${aiMoney(delta)}.`}\n\nDeseja continuar para a etapa de finalização da compra?`;if(delta>=0.01&&!confirm(summary))return;const mapped=[];for(const it of active){if(!it.pid||it.count<=0||it.content<=0||it.price<0||it.line<0)return toast('Há item com dados inválidos.');mapped.push({pid:it.pid,count:it.count,content:it.content,unit:it.unit,price:it.price,line:it.line,description:it.description,edited:it.edited})}$('#market').value=$('#aiMerchant').value.trim();$('#purchaseDate').value=$('#aiDate').value||today();$('#invoiceTotal').value=num($('#aiTotal').value).toFixed(2);$('#purchaseItems').innerHTML='';for(const it of mapped){const tr=itemRow();tr.querySelector('.it-product').value=it.pid;tr.querySelector('.it-count').value=it.count;tr.querySelector('.it-pack').value=it.content;tr.querySelector('.it-unit').value=it.unit;tr.querySelector('.it-price').value=it.price.toFixed(2);tr.querySelector('.it-total').value=round2(it.line).toFixed(2);tr.dataset.originalDescription=it.description+(it.edited?' [EDITADO NA REVISÃO]':'');$('#purchaseItems').append(tr)}updatePurchaseSum();$('#purchaseNote').value='Importado da nota fiscal por IA e revisado.';const sum=mapped.reduce((a,x)=>a+x.line,0),total=num($('#aiTotal').value),diff=Math.round((sum-total)*100)/100;$('#purchaseFeedback').textContent=`Revisão concluída: ${mapped.length} item(ns). Soma dos itens: ${money(sum)}; total da nota: ${money(total)}; diferença: ${money(Math.abs(diff))}. ${Math.abs(diff)<0.01?'Valores conferem.':'ATENÇÃO: os valores não conferem; revise antes de lançar.'}`;$('#aiReviewPanel').hidden=true;showPurchaseForm(true);page('notas');$('#purchasePanel').scrollIntoView({behavior:'smooth',block:'start'});toast('Falta só lançar: toque em “Lançar compra no estoque”.');pendingAiExtraction=null;};
+$('#applyAi').onclick=()=>{if(!pendingAiExtraction||!aiSummaryConfirmed)return;const active=aiReviewState.filter(x=>!x.canceled);if(!active.length||active.some(x=>!x.confirmed))return toast('Confirme ou cancele individualmente todos os itens.');const canceledCount=aiReviewState.filter(x=>x.canceled).length;const math=aiPaid(),reviewedSum=math.sum,invoiceValue=math.paid,delta=Math.abs(math.gap);if(paidError(math))return toast(paidError(math));const summary=`CONFERÊNCIA CONCLUÍDA\n\n${aiReviewState.length} de ${aiReviewState.length} itens revisados.\nConfirmados: ${active.length}\nCancelados: ${canceledCount}\nSoma dos itens: ${aiMoney(reviewedSum)}${math.fees||math.discount?`\nTaxas e descontos: ${adjustText(math.fees,math.discount)}`:''}\nTotal pago: ${aiMoney(invoiceValue)}\n${!hasGap(delta)?'Os valores conferem.':`Diferença: ${aiMoney(delta)}.`}\n\nDeseja continuar para a etapa de finalização da compra?`;if(hasGap(delta)&&!confirm(summary))return;const mapped=[];for(const it of active){if(!it.pid||it.count<=0||it.content<=0||it.price<0||it.line<0)return toast('Há item com dados inválidos.');mapped.push({pid:it.pid,count:it.count,content:it.content,unit:it.unit,price:it.price,line:it.line,description:it.description,edited:it.edited})}$('#market').value=$('#aiMerchant').value.trim();$('#purchaseDate').value=$('#aiDate').value||today();$('#purchaseFees').value=math.fees?math.fees.toFixed(2):'';$('#purchaseDiscount').value=math.discount?math.discount.toFixed(2):'';$('#invoiceTotal').value=delta<0.01||!invoiceValue?'':invoiceValue.toFixed(2);$('#purchaseItems').innerHTML='';for(const it of mapped){const tr=itemRow();tr.querySelector('.it-product').value=it.pid;tr.querySelector('.it-count').value=it.count;tr.querySelector('.it-pack').value=it.content;tr.querySelector('.it-unit').value=it.unit;tr.querySelector('.it-price').value=it.price.toFixed(2);tr.querySelector('.it-total').value=round2(it.line).toFixed(2);tr.dataset.originalDescription=it.description+(it.edited?' [EDITADO NA REVISÃO]':'');$('#purchaseItems').append(tr)}updatePurchaseSum();$('#purchaseNote').value='Importado da nota fiscal por IA e revisado.';$('#purchaseFeedback').textContent=`Revisão concluída: ${mapped.length} ${mapped.length===1?'item':'itens'}. ${hasGap(delta)?`O total pago não bate por ${money(delta)}. Se for taxa ou desconto, informe abaixo dos itens.`:'Os valores conferem.'}`;$('#aiReviewPanel').hidden=true;showPurchaseForm(true);page('notas');$('#purchasePanel').scrollIntoView({behavior:'smooth',block:'start'});toast('Falta só lançar: toque em “Lançar compra no estoque”.');pendingAiExtraction=null;};
 
 // Silvinho AI — consultas históricas somente leitura. A função de servidor valida o JWT.
 // O Markdown é convertido localmente; todo texto recebido é escapado antes de gerar HTML.
@@ -1294,7 +1349,7 @@ async function fetchAll(table,columns,orderBy){
   all.push(...data);
  }
 }
-async function loadCloudData(){if(!supabaseClient||!activeHousehold)return;cloudBusy=true;try{const [pr,pu,mv]=await Promise.all([fetchAll('products','*'),fetchAll('purchases','*,purchase_items(*)','purchased_at'),fetchAll('stock_movements','*','moved_at')]);db.products=pr.map(x=>({id:x.id,name:x.name,brand:x.brand||'',category:x.category,subcategory:x.subcategory||'',categoryStatus:x.category_status||'pending',categorySource:x.category_source||'legacy',unit:x.base_unit,pack_size:Number(x.pack_size),pack_unit:x.pack_unit,min:Number(x.min_stock),barcode:x.barcode||'',archived:!!x.archived_at,archived_at:x.archived_at||null,merged_into_id:x.merged_into_id||null}));db.purchases=pu.map(x=>({id:x.id,market:x.market_name,date:x.purchased_at,total:Number(x.invoice_total),note:x.note||'',items:(x.purchase_items||[]).map(i=>({product_id:i.product_id,quantity:Number(i.normalized_quantity),unit:i.base_unit,count:Number(i.package_count),content:Number(i.content_per_package),content_unit:i.content_unit,description:i.description_original||'',unit_price:Number(i.unit_price),total:Number(i.line_total)}))}));db.movements=mv.map(x=>({id:x.id,product_id:x.product_id,delta:Number(x.quantity_delta),type:x.movement_type,date:x.moved_at,note:x.note||'',price:Number(x.unit_cost||0),market:x.market_name||''}));await loadList();localStorage.setItem(KEY,JSON.stringify(db));cloudReady=true;render();$('#householdFeedback').textContent+=' Dados sincronizados com o Supabase.';}catch(err){cloudReady=false;$('#householdFeedback').textContent='Residência encontrada, mas falhou a sincronização: '+err.message;console.error(err);}finally{cloudBusy=false;}}
+async function loadCloudData(){if(!supabaseClient||!activeHousehold)return;cloudBusy=true;try{const [pr,pu,mv]=await Promise.all([fetchAll('products','*'),fetchAll('purchases','*,purchase_items(*)','purchased_at'),fetchAll('stock_movements','*','moved_at')]);db.products=pr.map(x=>({id:x.id,name:x.name,brand:x.brand||'',category:x.category,subcategory:x.subcategory||'',categoryStatus:x.category_status||'pending',categorySource:x.category_source||'legacy',unit:x.base_unit,pack_size:Number(x.pack_size),pack_unit:x.pack_unit,min:Number(x.min_stock),barcode:x.barcode||'',archived:!!x.archived_at,archived_at:x.archived_at||null,merged_into_id:x.merged_into_id||null}));db.purchases=pu.map(x=>({id:x.id,market:x.market_name,date:x.purchased_at,total:Number(x.invoice_total),fees:num(x.fees),discount:num(x.discount),note:x.note||'',items:(x.purchase_items||[]).map(i=>({product_id:i.product_id,quantity:Number(i.normalized_quantity),unit:i.base_unit,count:Number(i.package_count),content:Number(i.content_per_package),content_unit:i.content_unit,description:i.description_original||'',unit_price:Number(i.unit_price),total:Number(i.line_total)}))}));db.movements=mv.map(x=>({id:x.id,product_id:x.product_id,delta:Number(x.quantity_delta),type:x.movement_type,date:x.moved_at,note:x.note||'',price:Number(x.unit_cost||0),market:x.market_name||''}));await loadList();localStorage.setItem(KEY,JSON.stringify(db));cloudReady=true;render();$('#householdFeedback').textContent+=' Dados sincronizados com o Supabase.';}catch(err){cloudReady=false;$('#householdFeedback').textContent='Residência encontrada, mas falhou a sincronização: '+err.message;console.error(err);}finally{cloudBusy=false;}}
 
 $('#loginForm').onsubmit=async e=>{
  e.preventDefault();

@@ -1,4 +1,4 @@
-Versão do aplicativo: 1.6.3 | Endpoint hyper-processor: 0.7.6
+Versão do aplicativo: 1.7.0 | Endpoint hyper-processor: 0.7.6
 
 # Despensa — Controle inteligente de compras e estoque (MVP 0.4)
 
