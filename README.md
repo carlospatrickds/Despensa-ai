@@ -1,4 +1,4 @@
-Versão do aplicativo: 1.8.1 | Endpoint hyper-processor: 0.7.6
+Versão do aplicativo: 1.8.2 | Endpoint hyper-processor: 0.7.6
 
 # Despensa — Controle inteligente de compras e estoque (MVP 0.4)
 
@@ -232,3 +232,6 @@ Painel mensal com seleção de competência e Kanban semanal de compras registra
 
 ## v1.8.1 — fígado e outros cortes
 - Fígado, miúdos e mais cortes de carne entram em **Proteínas animais** (antes, iam para Outros). Só o dicionário muda; o banco e as funções ficam iguais.
+
+## v1.8.2 — pastas de alho e de cebola
+- Pasta de alho e de cebola entram em **Temperos e especiarias**, e não em Higiene pessoal. Outros itens comuns que caíam em Outros ou no grupo errado também ganharam segmento.

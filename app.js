@@ -1,4 +1,4 @@
-// Despensa-ai v1.8.1 — redesign: gastos em forma de cupom fiscal
+// Despensa-ai v1.8.2 — redesign: gastos em forma de cupom fiscal
 // Script clássico com defer: permite abrir por Live Server e também evita
 // o bloqueio de módulos ES quando o usuário abre index.html diretamente.
 window.addEventListener('error', (event) => {
