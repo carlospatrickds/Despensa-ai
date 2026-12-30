@@ -1,4 +1,4 @@
-Versão do aplicativo: 1.7.0 | Endpoint hyper-processor: 0.7.6
+Versão do aplicativo: 1.7.1 | Endpoint hyper-processor: 0.7.6
 
 # Despensa — Controle inteligente de compras e estoque (MVP 0.4)
 
@@ -221,3 +221,6 @@ Painel mensal com seleção de competência e Kanban semanal de compras registra
 - **Exige** `supabase/migration_taxas_descontos_v1_7_0.sql`, aplicada **antes** de publicar o site: sem ela, lançar compras falha. Pode ser repetida e não altera dados existentes.
 - Publique também a função `hyper-processor`, que passa a ler até 4 prints do mesmo pedido.
 - `purchases.invoice_total` é o valor realmente pago: itens + `fees` − `discount`.
+
+## v1.7.1 — pedidos da Rappi
+- `hyper-processor`: preço por unidade, itens excluídos, promoções já embutidas nos itens e produto por peso sem total (calculado pelo que sobra e marcado para conferência). Publique a função junto com o site; o banco não muda.
