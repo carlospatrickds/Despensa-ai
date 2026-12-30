@@ -1,4 +1,4 @@
-Versão do aplicativo: 1.7.1 | Endpoint hyper-processor: 0.7.6
+Versão do aplicativo: 1.8.0 | Endpoint hyper-processor: 0.7.6
 
 # Despensa — Controle inteligente de compras e estoque (MVP 0.4)
 
@@ -224,3 +224,8 @@ Painel mensal com seleção de competência e Kanban semanal de compras registra
 
 ## v1.7.1 — pedidos da Rappi
 - `hyper-processor`: preço por unidade, itens excluídos, promoções já embutidas nos itens e produto por peso sem total (calculado pelo que sobra e marcado para conferência). Publique a função junto com o site; o banco não muda.
+
+## v1.8.0 — convites para a residência
+- Em **Conta**, quem criou a residência vê quem participa, envia convites e remove pessoas. O convite vale 7 dias e só serve uma vez.
+- Quem recebe o link cria a própria conta (e-mail e senha) e já entra na residência; não é preciso usar o painel do Supabase.
+- **Exige**, antes de publicar o site: `supabase/migration_convites_v1_8_0.sql` e a função `aceitar-convite`, publicada com `verify_jwt = false` (quem autoriza é o convite).

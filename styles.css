@@ -330,3 +330,8 @@ body:is([data-page=silvinho],[data-page=tutorial],[data-page=lista],[data-page=n
 .paid-gap{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:14px 16px;border-radius:12px;background:var(--warn-bg);color:var(--warn)}
 .paid-gap[hidden]{display:none}.paid-gap p{margin:0;font-weight:600}
 .paid-result{margin:0}.paid-result strong{font:400 22px var(--display);letter-spacing:-.02em}
+.members{list-style:none;margin:0;padding:0}.members li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #2b2a8c1f}
+.members span{min-width:0;overflow-wrap:anywhere}.members small{display:block;opacity:.7}
+.invite-result{margin-top:14px;padding:16px;border-radius:12px;background:#2b2a8c0f}.invite-result>p:first-child{margin-top:0}
+.invite-result strong{font:400 26px var(--display);letter-spacing:.04em}
+#inviteForm{margin-top:14px}#membersBox h3{margin-top:24px}#membersBox .members+.form-actions{margin-top:16px}#loginForm[hidden],#inviteForm[hidden],.invite-new[hidden],.invite-result[hidden]{display:none}
