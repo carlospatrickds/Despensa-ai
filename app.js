@@ -1,4 +1,4 @@
-// Despensa-ai v1.8.2 — redesign: gastos em forma de cupom fiscal
+// Despensa-ai v1.9.0 — redesign: gastos em forma de cupom fiscal
 // Script clássico com defer: permite abrir por Live Server e também evita
 // o bloqueio de módulos ES quando o usuário abre index.html diretamente.
 window.addEventListener('error', (event) => {
@@ -313,7 +313,20 @@ async function deletePurchase(purchaseId){
 }
 function categoryTotalsForPeriod(period){let out={};const now=new Date();db.purchases.filter(p=>{let d=new Date(p.date+'T12:00:00');if(period==='all')return true;if(period==='year')return d.getFullYear()===now.getFullYear();if(period==='quarter')return d.getFullYear()===now.getFullYear()&&Math.floor(d.getMonth()/3)===Math.floor(now.getMonth()/3);return p.date?.startsWith(today().slice(0,7))}).forEach(p=>(p.items||[]).forEach(i=>{let pr=product(i.product_id);if(pr)out[pr.category]=(out[pr.category]||0)+num(i.total)}));return out}
 function renderBars(el,obj){if(!el)return;let entries=Object.entries(obj).sort((a,b)=>b[1]-a[1]);if(!entries.length){el.classList.add('empty');el.textContent='Sem dados para o período selecionado.';return}el.classList.remove('empty');let max=Math.max(...entries.map(x=>x[1]),1);el.innerHTML=entries.map(([k,v])=>`<div class="bar-line"><span>${esc(k)}</span><div class="bar-track"><div class="bar-fill" style="width:${v/max*100}%"></div></div><span class="bar-value">${money(v)}</span></div>`).join('')}
-function renderStock(){let q=($('#stockSearch')?.value||'').toLowerCase(),f=$('#stockFilter')?.value||'all';let arr=activeProducts().filter(p=>p.name.toLowerCase().includes(q));arr=arr.filter(p=>f==='low'?isLow(p):f==='positive'?productBalance(p.id)>0:true);$('#stockRows').innerHTML=arr.map(p=>{let bal=productBalance(p.id),low=isLow(p);return `<tr><td><strong>${esc(cleanProductName(p.name))}</strong><br><small>${esc(p.brand||'')}</small></td><td>${esc(p.category)}</td><td>${displayQty(bal,p.unit)}</td><td>${displayQty(num(p.min),p.unit)}</td><td>${p.unit}</td><td><span class="pill ${low||bal<=0?'warn':''}">${low?'Repor':bal<=0?'Sem estoque':'Em estoque'}</span></td><td>${bal>1e-9?`<button class="text-btn" data-out="${p.id}">Dar baixa</button>`:''} ${listItemOf(p.id)?'<small>Na lista</small>':`<button class="text-btn" data-to-list="${p.id}">Pôr na lista</button>`}</td></tr>`}).join('')||'<tr><td colspan="7">Nenhum produto encontrado.</td></tr>';$$('[data-to-list]').forEach(b=>b.onclick=()=>addProductsToList([product(b.dataset.toList)]));$$('[data-out]').forEach(b=>b.onclick=()=>{page('consumo');$('#moveType').value='consumption';renderMoveSelect();$('#moveProduct').value=b.dataset.out;resetMoveAmount()})}
+// 'food', 'home' ou 'other'. Produto sem segmento usa a sugestão do dicionário, se houver uma só.
+function productKind(p){const id=segmentId(p.category);return segmentKind(id==='outros'?dictionarySuggest(p.name)?.category.id||'outros':id)}
+// Arquivo que a despensa da Calculadora de Déficit Calórico sabe ler. Só leva o que tem saldo.
+function pantryExport(){
+ const items=activeProducts().filter(p=>productBalance(p.id)>1e-9&&productKind(p)!=='home').map(p=>({name:cleanProductName(p.name),brand:p.brand||'',quantity:Number(productBalance(p.id).toFixed(3)),unit:p.unit,category:p.category||'',subcategory:p.subcategory||'',classified:productKind(p)==='food'}));
+ return{app:'despensa-ai',type:'pantry',version:1,generated_at:new Date().toISOString(),items};
+}
+function exportPantryJson(){
+ const data=pantryExport(),loose=data.items.filter(i=>!i.classified).length;
+ if(!data.items.length)return toast('Não há alimentos com saldo na despensa.');
+ download(JSON.stringify(data,null,1),`despensa-alimentos-${today()}.json`,'application/json');
+ toast(`Arquivo gerado com ${data.items.length} ${data.items.length===1?'item':'itens'}.${loose?` ${loose} sem segmento: confira ao carregar.`:''}`);
+}
+function renderStock(){let q=($('#stockSearch')?.value||'').toLowerCase(),f=$('#stockFilter')?.value||'all';let arr=activeProducts().filter(p=>p.name.toLowerCase().includes(q));arr=arr.filter(p=>f==='low'?isLow(p):f==='positive'?productBalance(p.id)>0:f==='food'?productKind(p)==='food':true);$('#stockRows').innerHTML=arr.map(p=>{let bal=productBalance(p.id),low=isLow(p);return `<tr><td><strong>${esc(cleanProductName(p.name))}</strong><br><small>${esc(p.brand||'')}</small></td><td>${esc(p.category)}</td><td>${displayQty(bal,p.unit)}</td><td>${displayQty(num(p.min),p.unit)}</td><td>${p.unit}</td><td><span class="pill ${low||bal<=0?'warn':''}">${low?'Repor':bal<=0?'Sem estoque':'Em estoque'}</span></td><td>${bal>1e-9?`<button class="text-btn" data-out="${p.id}">Dar baixa</button>`:''} ${listItemOf(p.id)?'<small>Na lista</small>':`<button class="text-btn" data-to-list="${p.id}">Pôr na lista</button>`}</td></tr>`}).join('')||'<tr><td colspan="7">Nenhum produto encontrado.</td></tr>';$$('[data-to-list]').forEach(b=>b.onclick=()=>addProductsToList([product(b.dataset.toList)]));$$('[data-out]').forEach(b=>b.onclick=()=>{page('consumo');$('#moveType').value='consumption';renderMoveSelect();$('#moveProduct').value=b.dataset.out;resetMoveAmount()})}
 function productSimilarity(a,b){
  const clean=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(codigo|cod|ref)\s*:?\s*[a-z0-9-]+/g,' ').replace(/\b\d+(?:[.,]\d+)?\s*(?:g|kg|ml|l)\b/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
  const ta=clean(a).split(/\s+/).filter(x=>x.length>=3),tb=clean(b).split(/\s+/).filter(x=>x.length>=3);if(!ta.length||!tb.length)return 0;
@@ -514,7 +527,7 @@ $('#postPurchase').onclick=async()=>{
 };
 function resetPurchaseForm(){$('#buyText').value='';$('#buyStatus').textContent='';for(const f of ['#market','#invoiceTotal','#purchaseFees','#purchaseDiscount','#purchaseNote'])$(f).value='';$('#purchaseDate').value=today();$('#purchaseItems').innerHTML='';addItemIfEmpty();updatePurchaseSum();showPurchaseForm();}
 $('#purchaseForm').onsubmit=e=>{e.preventDefault();$('#postPurchase').click()};
-$('#stockSearch').oninput=renderStock;$('#stockFilter').onchange=renderStock;$('#reportPeriod').onchange=render;$('#dashboardMonth').value=today().slice(0,7);$('#boardMonth').value=today().slice(0,7);$('#dashboardMonth').onchange=()=>setDashboardMonth($('#dashboardMonth').value||today().slice(0,7));
+$('#exportPantry').onclick=exportPantryJson;$('#stockSearch').oninput=renderStock;$('#stockFilter').onchange=renderStock;$('#reportPeriod').onchange=render;$('#dashboardMonth').value=today().slice(0,7);$('#boardMonth').value=today().slice(0,7);$('#dashboardMonth').onchange=()=>setDashboardMonth($('#dashboardMonth').value||today().slice(0,7));
 const periodStep=()=>period==='year'?12:period==='quarter'?3:1;
 $('#prevMonth').onclick=()=>setDashboardMonth(shiftMonthKey($('#dashboardMonth').value,-periodStep()));$('#nextMonth').onclick=()=>setDashboardMonth(shiftMonthKey($('#dashboardMonth').value,periodStep()));
 $('#rangeFrom').value=today().slice(0,8)+'01';$('#rangeTo').value=today();$('#rangeFrom').onchange=renderSpending;$('#rangeTo').onchange=renderSpending;

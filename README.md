@@ -1,4 +1,4 @@
-Versão do aplicativo: 1.8.2 | Endpoint hyper-processor: 0.7.6
+Versão do aplicativo: 1.9.0 | Endpoint hyper-processor: 0.7.6
 
 # Despensa — Controle inteligente de compras e estoque (MVP 0.4)
 
@@ -9,6 +9,7 @@ Versão do aplicativo: 1.8.2 | Endpoint hyper-processor: 0.7.6
 - Registro manual de compras com entrada automática no estoque.
 - Registro de consumo, perda e ajuste.
 - Saldo calculado pela soma das movimentações (não sobrescreve o histórico).
+- Despensa com filtro "Só alimentos" e arquivo JSON dos alimentos com saldo, para carregar na Calculadora de Déficit Calórico.
 - Painel, relatórios mensais/trimestrais/anuais e exportação CSV.
 - Campos de configuração Supabase e endpoint de IA.
 - Esquema SQL inicial com tabelas e RLS.
